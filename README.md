@@ -76,6 +76,19 @@ agent 提問 ──hook──> ~/.local/state/herdr-decisions/pending/<session>.
   這兩種卡片在工具完成或回合結束時本來就會被清掉。
 - 輸入框打到一半的內容每 0.5 秒存進 `localStorage`，面板重載、Herdr 重開後還原；送出或「已解決」才清掉。
 
+### 左側欄頁籤：空間 / 待決策 / Files / Changes
+
+原本待決策在最右邊整欄（340px），Files／Changes 在中間右側。現在三個都收進左側欄，用頁籤切換，中間 terminal 變寬。
+
+- `layouts/main-decisions.json`：版面檔。左側欄裡有一個 `stack`（`sidebar-stack`），子節點是原本的空間＋agents、待決策、Files、Changes；
+  拿掉右側 `panel` 和最右邊的待決策欄；側欄寬 340px（可拖曳調整）。
+- `sidebar/mod/`（`sidebar-tabs`）：頁籤列。自己畫，因為內建頁籤列放不了「還有幾題等你回答」，而待決策不能被忘記：
+  「待決策」旁會顯示橘色題數徽章（它每 2 秒自己數一次，不依賴頁籤內容是否正在執行）。它啟動時也會把共用設定
+  `workspace.panels` 設成空，隱藏上方分頁列右邊舊的 Files／Changes 按鈕（它們指向已不存在的右側面板）。
+- 安裝：`sh install.sh --layout`（會先備份現有版面到 `~/.local/share/herdr-decisions/`）。不加 `--layout` 不會動版面。
+- 還原：備份檔 `layout-main-decisions.json.bak-<時間>`；或 `ctrl-alt-shift-escape` 回到預設版面。
+- 注意：官方文件寫 stack 的 `header` 可以是字串 `"tabs"`，實際解析器要的是結構（`{"content": ...}`），文件與實作不一致。
+
 ### 快捷鍵
 
 `docs/keys.json.current` 是目前 `~/.config/herdr-app/keys.json` 的副本。對照表、查證依據與未對進去的項目見

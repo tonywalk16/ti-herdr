@@ -1,6 +1,7 @@
 #!/bin/sh
 # 把專案內容安裝到實際位置。專案是原始碼，~/.config 和 ~/.local 底下只是副本。
 #   sh install.sh            安裝 hook 腳本與 decisions mod（不碰 settings.json）
+#   sh install.sh --layout   另外把版面檔（左側欄頁籤）裝到 ~/.config/herdr-app/layouts/（會先備份舊的）
 #   sh install.sh --hooks    再把 hook 接上 ~/.claude/settings.json（會先備份）
 #   sh install.sh --unhook   把我們接上的 hook 移除（還原）
 set -eu
@@ -21,6 +22,21 @@ else
   echo "mod 已是最新"
 fi
 herdr-app check "$MOD"
+
+# 左側欄頁籤列 mod（空間 / 待決策 / Files / Changes，待決策旁顯示題數）
+TABS="$HOME/.config/herdr-app/mods/sidebar-tabs"
+mkdir -p "$TABS"
+install -m 644 "$HERE/sidebar/mod/main.js" "$TABS/main.js"
+install -m 644 "$HERE/sidebar/mod/mod.json" "$TABS/mod.json"
+herdr-app check "$TABS"
+
+# 版面檔：只在明確加 --layout 時才覆蓋（會動到整個視窗的配置，先備份）
+if [ "${1:-}" = "--layout" ]; then
+  LAYOUT="$HOME/.config/herdr-app/layouts/main-decisions.json"
+  [ -f "$LAYOUT" ] && cp "$LAYOUT" "$SHARE/layout-main-decisions.json.bak-$TS"
+  install -m 644 "$HERE/layouts/main-decisions.json" "$LAYOUT"
+  echo "已安裝版面（舊版備份在 ${SHARE}/layout-main-decisions.json.bak-${TS}）"
+fi
 
 # 主題檔（只放進 themes/，不會自動套用；套用用：herdr-app do app.theme --name orca-dark）
 mkdir -p "$HOME/.config/herdr-app/themes"
