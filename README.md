@@ -132,24 +132,39 @@ agent 提問 ──hook──> ~/.local/state/herdr-decisions/pending/<session>.
 - 還原：備份檔 `layout-main-decisions.json.bak-<時間>`；或 `ctrl-alt-shift-escape` 回到預設版面。
 - 注意：官方文件寫 stack 的 `header` 可以是字串 `"tabs"`，實際解析器要的是結構（`{"content": ...}`），文件與實作不一致。
 
-### browser：簡單瀏覽器（兩種並存）
+### browser：瀏覽器入口（本機開內嵌分頁，其他用你平常的 Chrome）
 
-Herdr 的 mod 沒有內嵌網頁檢視，也不能把別的程式的視窗塞進 pane，所以有兩種做法，各有用途：
+Herdr 的 mod 沒有內嵌網頁檢視，也不能把別的程式的視窗塞進 pane，所以分成兩種，**入口只有一個，自動分流**：
 
-| | 瀏覽器 tab（`browser/tab/`） | 外開視窗（`browser/main.js`、`link.js`） |
+| 輸入 | 去哪 | 原因 |
 |---|---|---|
-| 畫面在哪 | Herdr 的 tab 裡（截圖串流） | 外部的 Chromium／Chrome 視窗 |
-| 登入狀態 | 獨立 profile，沒有你平常的登入；Google 這類會擋自動化瀏覽器，登不進去 | 你平常的 Chrome，登入狀態都在 |
-| 適合 | localhost 開發頁、文件、不用登入的網站 | 要登入的網站、影片、複雜網頁 |
-| 入口 | `＋` 選單「Browser…」、`≡` 選單「瀏覽器」；指令 `herdr-app do tab.new --mod browser-tab --name bt-<id> --props '{"id":"<id>","url":"…"}'` | `herdr-app do mod.open --name browser`（網址列視窗）；終端機 Cmd-click 的 http(s) 連結（版面檔 `link_handlers` 登記 `browser`） |
+| `localhost`、`127.x`、`0.0.0.0`、`[::1]`（本機開發頁、文件） | Herdr 內嵌分頁（`browser/tab/`） | 不用登入，留在 Herdr 裡方便對照 |
+| 其他網址 | 你平常的 Chromium／Google Chrome（`browser/main.js`、`link.js`） | 登入狀態、輸入法、複製貼上、影片都是真的 Chrome；內嵌分頁是截圖串流，這些都不如它 |
+| 不是網址的文字（「天氣」「react useEffect」） | 用 Google 搜尋，再照上面分流 | |
+
+- **入口**：`＋` 選單「Browser…」、`≡` 選單「瀏覽器…」、指令面板（⌘P）「瀏覽器：開啟網址或搜尋…」，都開同一個視窗（`herdr-app do mod.open --name browser`）；
+  Enter 走自動分流，右邊兩個按鈕可強制指定「內嵌分頁」或「在 Chrome 開」；下面列最近開過的 12 個網址，標示會去哪。
+  指令面板另有「瀏覽器：開內嵌分頁（localhost、文件）」（`tab.new {mod: "browser-tab"}`）。
+- **終端機 Cmd-click 連結**：同樣規則（版面檔 `link_handlers` 登記 `browser`）：本機位址開內嵌分頁，其他交給 Chrome。
+- **並排（預設關閉）**：預設用 Chrome 原本大小開。要並排就把 `browser/main.js` 開頭 `DOCK.side` 改成 `right`／`left`（`ratio` 寬度比例、`top` 留給選單列的高度；`link.js` 有一份複製，要改兩邊）。
+  開啟後視窗會擺到螢幕一側，之後的網址重用同一個視窗的分頁；實作是 `browser/open-chrome.sh`（AppleScript 控制 Chrome，視窗 id 記在 `~/.local/state/herdr-browser/dock-window-id`）。只移動 Chrome，不會縮 Herdr 視窗；第一次會跳 macOS「自動化」權限詢問。
+- 分流規則在 `browser/main.js` 的 `isInternal`（`link.js` 有一份複製，要改兩邊）；搜尋引擎是 `SEARCH`。只開 http(s)，`file:`、`javascript:`、`data:` 一律拒絕。用 Chromium 優先，沒有就 Google Chrome。
+- 指令列直接開內嵌分頁：`herdr-app do tab.new --mod browser-tab --name bt-<id> --props '{"id":"<id>","url":"…"}'`。
 
 **瀏覽器 tab 的做法**：`browser/helper/start.sh` 啟動 headless Chromium／Chrome（獨立 profile `~/.local/state/herdr-browser/profile`，遠端除錯埠 9333）和
-`cdp.mjs`（127.0.0.1:9334）。每個 tab 一個 id（`props.id`），helper 為它在 Chrome 開一個獨立頁面，用 CDP 的 `Page.startScreencast` 取得畫面，
-存成 `~/.config/herdr-app/browser-frames/<id>/f-<n>.jpg`（每幀新檔名，避開圖片依檔名快取）。mod 用 `image()` 顯示，
+`cdp.mjs`（TCP 9335 給 mod、HTTP 9334 給除錯用）。每個 tab 一個 id（`props.id`），helper 為它在 Chrome 開一個獨立頁面，用 CDP 的 `Page.startScreencast` 取得畫面，
+存成 `~/.config/herdr-app/browser-frames/<id>/f-<n>.jpg`（每幀新檔名，避開圖片依檔名快取；留最近 30 張）。mod 用 `image()` 顯示，
 滑鼠、滾輪、鍵盤用 `Input.dispatch*` 轉送過去；游標形狀（手指、I 形、自訂的 `cursor:`）由 helper 問頁面「滑鼠下面的元素是什麼」再回傳。
+- **mod 和 helper 之間用一條持續的 TCP 連線**（`net.connect`，一行一個 JSON）：helper 一有新畫面／網址／標題／游標就推過來，輸入事件走同一條線。
+  **不要用 `fetch`**：實測 mod 裡的 `fetch` 單次約 140ms、整體每秒只能約 10 個請求，打字會 lag、畫面只有每秒幾格；TCP 往返不到 1ms。
+- **不閃**：圖是非同步載入的，換圖太快時新圖沒載好、底下也被換掉就會閃空白。所以換圖最快每 40ms 一次，最新一格下面墊最近 3 格，helper 留 30 張檔案。
+  （連拍 30 張視窗截圖檢查：修前 10 張有 1 張空白，修後 0 張。）
+- **後端啟動的並發**：多個 tab 同時開、或斷線重連會同時呼叫 `start.sh`。`start.sh` 用 `start.lock` 鎖住，helper 先綁端口（綁不到就直接結束，什麼都不動），
+  綁到之後才清掉舊畫面與 Chrome 裡殘留的舊頁面（殘留頁面多了，新頁面會沒有畫面輸出），清理完才處理請求。
+  曾經因為重複啟動的 helper 在崩潰前先把正在用的頁面關掉，造成畫面永遠空白。mod 斷線會自動重連並重新載入原本的網址。
 - tab 名稱＝頁面標題，pane 標題＝網域。開 tab 時名稱先用 `bt-<id>`，mod 靠它找到自己的 tab 再改名。
-- tab 關掉：helper 超過 15 秒沒收到那個 id 的輪詢就關掉它的頁面（tab 不是作用中時 mod 的 `close()` 不會被呼叫，所以不靠它）；最後一個頁面關掉後 3 秒，Chrome 和 helper 一起結束；
-  啟動後 60 秒內沒人開頁面也會自己結束（`install.sh` 的 `herdr-app check` 會真的執行 `init()`，順手把後端帶起來）。
+- tab 關掉：mod 關連線，helper 看到連線斷了、3 秒內沒有同一個 id 重連（重載 mod 會馬上重連）就關掉它的頁面；最後一個頁面關掉後 3 秒，Chrome 和 helper 一起結束。
+  只走 HTTP、沒連線的頁面超過 15 秒沒人來問也會被關；啟動後 60 秒內沒人開頁面也會自己結束（`install.sh` 的 `herdr-app check` 會真的執行 `init()`，順手把後端帶起來）。
 - 限制：畫面是截圖串流，約每秒幾格，有延遲；中文輸入法、複製貼上、影片、檔案下載／上傳沒有處理；多個 tab 共用同一個 Chrome 與 profile。
 - **Google 登入**：headless＋遠端除錯會被 Google 判為自動化瀏覽器而擋掉。要登入請用外開視窗；或自己用有視窗的 Chrome 開同一個 profile 登入一次再關掉（不保證沿用）。不做偽裝瀏覽器身分的繞法。
 - 網址只開 http(s)；沒寫通訊協定的補 `https://`（localhost、IP 補 `http://`），`file:`、`javascript:` 一律拒絕。用 Chromium 優先，沒有就 Google Chrome。

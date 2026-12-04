@@ -10,7 +10,7 @@
 3. 左側欄頁籤（空間／待決策／Files／Changes）、窄條模式、hover 暫時展開、`≡` 選單。
 4. Spaces 的 `＋` 開「新增空間」視窗（推薦資料夾、批量勾選）。
 5. 終端機右鍵選單可複製 Claude Code session 名稱／ID。
-6. 簡單瀏覽器（兩種並存，見 README「browser」）：瀏覽器 tab（headless Chrome 截圖串流＋轉送輸入）與外開 Chrome 視窗；`＋` 與 `≡` 選單都有入口。
+6. 瀏覽器入口（見 README「browser」）：一個入口自動分流——本機（localhost 等）開內嵌 tab（headless Chrome 截圖串流，mod 與 helper 之間用持續的 TCP 連線），其他網址用使用者平常的 Chrome；不是網址就 Google 搜尋。`＋`、`≡` 選單與指令面板都有入口。使用者評估過內嵌 tab 的使用水準不夠好（延遲、輸入法、登入），所以只留給 localhost 與文件。並排功能做了但預設關閉（使用者覺得並排後畫面太小）：`DOCK.side` 在 `browser/main.js` 與 `link.js`，預設 `none`，改 `right`／`left` 即啟用，實作 `browser/open-chrome.sh`，已實測。
 7. 待決策：同題自動收斂（`record.py` 的 `same_question`）、選項標「（建議）」會凸顯。
 
 ## 目前狀態（2026-12-04 重新確認）
