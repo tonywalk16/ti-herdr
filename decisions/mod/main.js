@@ -17,6 +17,10 @@ const ANS = "$HOME/.local/state/herdr-decisions/answered";   // 已送達的紀�
 const SAFE = /^[A-Za-z0-9_-]+$/;
 
 // 題目識別碼（顯示在卡片上，回覆時一併送出，讓 agent 知道你在回哪一題）
+// 是非題（「…嗎？」「要不要…」「是否…」）沒有條列選項時，自動給「要／不要」兩個按鈕，不必手打
+const YESNO = /(嗎|要不要|是否|可不可以|好不好)[^？?]{0,12}[？?]\s*$/;
+const YESNO_OPTS = [{ n: "›", label: "要", plain: true }, { n: "›", label: "不要", plain: true }];
+
 const qidOf = (p) => "Q-" + Math.floor(p.ts * 1000).toString(36).slice(-4);
 
 async function readOutbox() {
@@ -306,11 +310,15 @@ export default class Decisions extends View {
                   .on_click((_e, cx) => { if (this.open.has(k)) this.open.delete(k); else this.open.add(k); cx.notify(); })
                   .child(opened ? "收合前文" : "展開前文"))));
             }
+            const opts = (p.options ?? []).length ? p.options : (YESNO.test(p.question ?? "") ? YESNO_OPTS : []);
             card.child(question("", p.question, []))
               .when(Boolean(p.hint), (el) => el.child(div().text_size(12).text_color(t.dim).child(p.hint)))
-              .when((p.options ?? []).length > 0, (el) => el.child(v_flex().gap(6)
-                .children(p.options.map((o) => optRow(`o-${k}-${o.n}`, o.n, o.label, "",
-                  (_e, cx) => this.say(it, `${this.tag(it)}選 ${o.n}：${o.label}`, `選 ${o.n}：${o.label}`, cx, true))))))
+              .when(opts.length > 0, (el) => el.child(v_flex().gap(6)
+                .children(opts.map((o, oi) => optRow(`o-${k}-${oi}`, o.n, o.label, "",
+                  (_e, cx) => {
+                    const said = o.plain ? o.label : `選 ${o.n}：${o.label}`;
+                    this.say(it, `${this.tag(it)}${said}`, said, cx, true);
+                  })))))
               .when(Boolean(p.followup), (el) => el.child(div().text_size(11).text_color(t.dim)
                 .child("你之後在 session 裡又輸入過內容，這題可能已經回答了；若是，請按「已解決」")));
           }
