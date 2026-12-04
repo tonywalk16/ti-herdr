@@ -6,10 +6,11 @@
 
 改的內容：
   spaces/main.js  窄條裡的空間格子（只顯示編號）加滑鼠提示：空間名稱
-                  空間依 repo 的上一層資料夾分組：組標題可折疊、右鍵改別名、拖曳排序；組內按字母排（檔案裡 ALPHA 可關）
+                  空間依 repo 的上一層資料夾分組：組標題可折疊、右鍵改別名、拖曳排序；組內按字母排（檔案裡 ALPHA 可關）；版面裡有 spacebar 節點（layouts/main-decisions-top.json）時畫成頂部橫向分頁列（沒有 sidebar 節點時左邊多留 76px 給視窗按鈕，＋固定在最前面）
   workspace-chrome/main.js  展開時最上面那一列（Herdr、搜尋、收合）加一個 ≡，開啟和窄條一樣的選單
   agents/main.js  窄條裡的 agent 格子加滑鼠提示：「空間 · 標題」，和展開時那一列的文字一致
                   拿掉窄條最下面的 »（展開鈕改放在最上面，見 sidebar/mod）
+  tabs/main.js    版面有 tools 節點（頂部工具列版面）時，不畫自己的「＋」（改放在工具區最右邊）
   new-menu/main.js  右上 ＋ 選單的 New space 下面加一列「Browser…」，開瀏覽器入口視窗（browser mod）；選單高度多 31
 備份放在 ~/.local/share/herdr-decisions/builtin-backup/。
 """
@@ -117,6 +118,7 @@ def p_repo_groups(t):
 
     sub('import { v_flex, h_flex, ScrollHandle } from "gpui-base";',
         'import { v_flex, h_flex, ScrollHandle, InputState, Input } from "gpui-base";', "gpui-base import")
+    sub("watchFolder, window, layout } from \"herdr\";", "watchFolder, window, layout, settings } from \"herdr\";", "herdr import")
     sub("const RAIL_CELL = 32;\n",
         "const RAIL_CELL = 32;\n// repo-groups: true: units inside a group go in alphabetical order (a drag of a space is put back); false: keep their order.\nconst ALPHA = true;\n",
         "RAIL_CELL")
@@ -128,6 +130,7 @@ def p_repo_groups(t):
     this.overGroup = null;
     this.editing = null;
     this.editHandle = cx.focus_handle();
+    this.barScroll = ScrollHandle.new(); // the top bar's position (a layout with a "spacebar" block)
     try { this.groupFolded = new Set(JSON.parse(localStorage.getItem("groups.folded") ?? "[]")); } catch { this.groupFolded = new Set(); }
 """
     sub(init_old, init_new, "machines.folded")
@@ -255,6 +258,93 @@ def p_repo_groups(t):
     cx.notify();
   }
 
+  // One group's header (in the list, or in the top bar): click folds, drag moves the group (it lands in front of the
+  // one it is dropped on), right-click renames it. The dot shows while one of its spaces needs you.
+  groupHead(k, info, mates, t, id, bar) {
+    const folded = this.groupFolded.has(k);
+    const alert = mates.some((x) => x.w.status === "blocked") ? "blocked" : mates.some((x) => x.w.status === "done") ? "done" : null;
+    const editing = this.editing === k;
+    const dragging = this.pressedGroup !== null;
+    return h_flex().id(id).relative().h(bar ? 28 : 26).flex_none().px(8).gap(6).items_center().rounded(6).text_size(11).text_color(t.dim)
+      .track_focus(this.editHandle)
+      .on_key_down((e, cx) => { if (this.editing !== null && e.key === "escape") { this.finishEdit(false, cx); cx.stop_propagation(); } })
+      .when(!editing, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).tooltip(info.other ? "點一下折疊，右鍵改別名（固定排最後）" : "點一下折疊，拖曳移動，右鍵改別名"))
+      .when(dragging && this.pressedGroup === k && this.overGroup !== k, (el) => el.opacity(0.5))
+      .when(dragging && this.overGroup === k && this.pressedGroup !== k, (el) => el.child(bar
+        ? div().absolute().left(0).top(3).bottom(3).w(2).bg(t.accent)
+        : div().absolute().left(0).right(0).top(0).h(2).bg(t.accent)))
+      .on_mouse_down("left", () => { if (!editing && !info.other) { this.pressedGroup = k; this.overGroup = k; } })
+      .on_mouse_move((_e, cx) => {
+        if (this.pressedGroup === null) return;
+        const src = this.groups.get(this.pressedGroup);
+        const over = src && src.machine === info.machine ? k : null;
+        if (this.overGroup !== over) { this.overGroup = over; cx.notify(); }
+      })
+      .on_mouse_up("left", (_e, cx) => {
+        const from = this.pressedGroup, over = this.overGroup;
+        this.pressedGroup = null;
+        this.overGroup = null;
+        if (editing) return;
+        if (from === k || (from === null && info.other)) {
+          folded ? this.groupFolded.delete(k) : this.groupFolded.add(k);
+          localStorage.setItem("groups.folded", JSON.stringify([...this.groupFolded]));
+        } else if (from !== null && over === k) this.moveGroup(from, k);
+        cx.notify();
+      })
+      .on_mouse_down("right", (_e, cx) => this.startEdit(k, cx))
+      .child(svg(`mods/workspace-chrome/chevron-${folded ? "right" : "down"}.svg`).size(11).flex_none())
+      .child(editing
+        ? (bar ? Input.new(this.editInput).w(140) : Input.new(this.editInput).flex_1().min_w(0)).h(22).px(6).rounded(5).border_1().border_color(t.accent).bg(t.background).text_size(11.5).text_color(t.foreground)
+        : (bar ? div().max_w(140).truncate() : div().flex_1().min_w(0).truncate()).child(info.name))
+      .when(!editing && Boolean(alert), (el) => el.child(div().flex_none().text_color(tone(t, alert)).child("●")))
+      .when(!editing, (el) => el.child(div().flex_none().child(String(info.count))));
+  }
+
+  // space-bar: for a layout with a block "spacebar" (a top bar): the spaces as one row of tabs. A label per group
+  // (the same click, drag and rename as in the list), its spaces as chips, a + at the end.
+  bar(t) {
+    const rows = this.ordered();
+    const colors = shared("space.colors") ?? {};
+    const items = [];
+    let last = null, n = 0, activeAt = -1;
+    for (const r of rows) {
+      const k = r.grp ?? null, info = k ? this.groups.get(k) : null;
+      if (info && k !== last) {
+        if (last !== null) items.push(div().w(1).h(16).flex_none().mx(4).bg(t.border));
+        items.push(this.groupHead(k, info, rows.filter((x) => x.grp === k), t, `grp-${n++}`, true));
+      }
+      last = k;
+      if (info && this.groupFolded.has(k) && !r.w.active) continue;
+      if (r.w.active) activeAt = items.length;
+      const w = r.w, color = colors[w.id] ?? "ansi6", fill = color.startsWith("#") ? color : (MARK[color] ?? t[color]);
+      items.push(h_flex().id(`chip-${w.id}`).h(28).flex_none().px(10).gap(7).items_center().rounded(7).cursor_pointer()
+        .when(w.active, (el) => el.bg(t.selected).text_color(t.foreground))
+        .when(!w.active, (el) => el.text_color(t.muted).hover((s) => s.bg(t.hover)))
+        .on_click(() => run("space.select", { id: w.id }))
+        .on_mouse_down("right", () => this.menu(w))
+        .child(div().size(8).rounded(4).flex_none().bg(fill))
+        .child(div().max_w(180).truncate().child(w.name))
+        .when(w.status === "blocked" || w.status === "done", (el) => el.child(div().flex_none().text_color(tone(t, w.status)).child("●"))));
+    }
+    const active = rows.find((r) => r.w.active)?.w.id;
+    if (active !== this.barRevealed || activeAt !== this.barRevealedAt) {
+      this.barRevealed = active;
+      this.barRevealedAt = activeAt;
+      if (activeAt >= 0) this.barScroll.scroll_to_item(activeAt);
+    }
+    // Same rule as the tabs mod: room for the window's traffic lights only on macOS with no title bar, not full screen
+    // (less the sidebar's own width when there is one); otherwise the plain 10px at both ends.
+    const root = layout(), win = window(), sidebar = find(root, "sidebar");
+    const lights = win?.platform === "macos" && win.titlebar === "none" && !win.fullscreen && root?.traffic_lights
+      ? Math.max(10, (root.traffic_lights[0] + 64) / settings().zoom - (sidebar?.hidden ? 0 : sidebar?.size?.px ?? 0))
+      : 10;
+    return h_flex().size_full().bg(t.chrome).pl(lights).pr(10).gap(4).items_center().text_size(12.5)
+      .on_mouse_up("left", (_e, cx) => { this.pressedGroup = null; this.overGroup = null; cx.notify(); })
+      .child(div().id("space-new").size(26).flex_none().flex().items_center().justify_center().rounded(6).hover((s) => s.bg(t.hover).text_color(t.foreground))
+        .on_click(() => openOverlay({ mod: "space-add", kind: "dialog", width: 600 })).child(svg("mods/workspace-chrome/plus.svg").size(14)))
+      .child(h_flex().id("space-bar-scroll").flex_1().min_w(0).h_full().items_center().gap(4).overflow_x_scrollbar().track_scroll(this.barScroll).children(items));
+  }
+
   // A header above each group: click folds, drag moves the group (it lands in front of the one it is dropped on),
   // right-click renames it. A folded group still shows its active space; the header keeps a dot while one needs you.
   groupItems(rows, t, collapsed, draw) {
@@ -265,41 +355,7 @@ def p_repo_groups(t):
       const info = k ? this.groups.get(k) : null;
       if (info && !collapsed && k !== last) {
         const mates = rows.filter((x) => x.grp === k);
-        const folded = this.groupFolded.has(k);
-        const alert = mates.some((x) => x.w.status === "blocked") ? "blocked" : mates.some((x) => x.w.status === "done") ? "done" : null;
-        const editing = this.editing === k;
-        const dragging = this.pressedGroup !== null;
-        items.push(h_flex().id(`grp-${n++}`).relative().h(26).flex_none().px(8).gap(6).items_center().rounded(6).text_size(11).text_color(t.dim)
-          .track_focus(this.editHandle)
-          .on_key_down((e, cx) => { if (this.editing !== null && e.key === "escape") { this.finishEdit(false, cx); cx.stop_propagation(); } })
-          .when(!editing, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).tooltip(info.other ? "點一下折疊，右鍵改別名（固定排最後）" : "點一下折疊，拖曳移動，右鍵改別名"))
-          .when(dragging && this.pressedGroup === k && this.overGroup !== k, (el) => el.opacity(0.5))
-          .when(dragging && this.overGroup === k && this.pressedGroup !== k, (el) => el.child(div().absolute().left(0).right(0).top(0).h(2).bg(t.accent)))
-          .on_mouse_down("left", () => { if (!editing && !info.other) { this.pressedGroup = k; this.overGroup = k; } })
-          .on_mouse_move((_e, cx) => {
-            if (this.pressedGroup === null) return;
-            const src = this.groups.get(this.pressedGroup);
-            const over = src && src.machine === info.machine ? k : null;
-            if (this.overGroup !== over) { this.overGroup = over; cx.notify(); }
-          })
-          .on_mouse_up("left", (_e, cx) => {
-            const from = this.pressedGroup, over = this.overGroup;
-            this.pressedGroup = null;
-            this.overGroup = null;
-            if (editing) return;
-            if (from === k || (from === null && info.other)) {
-              folded ? this.groupFolded.delete(k) : this.groupFolded.add(k);
-              localStorage.setItem("groups.folded", JSON.stringify([...this.groupFolded]));
-            } else if (from !== null && over === k) this.moveGroup(from, k);
-            cx.notify();
-          })
-          .on_mouse_down("right", (_e, cx) => this.startEdit(k, cx))
-          .child(svg(`mods/workspace-chrome/chevron-${folded ? "right" : "down"}.svg`).size(11).flex_none())
-          .child(editing
-            ? Input.new(this.editInput).flex_1().min_w(0).h(22).px(6).rounded(5).border_1().border_color(t.accent).bg(t.background).text_size(11.5).text_color(t.foreground)
-            : div().flex_1().min_w(0).truncate().child(info.name))
-          .when(!editing && Boolean(alert), (el) => el.child(div().flex_none().text_color(tone(t, alert)).child("●")))
-          .when(!editing, (el) => el.child(div().flex_none().child(String(info.count)))));
+        items.push(this.groupHead(k, info, mates, t, `grp-${n++}`, false));
       }
       last = k;
       if (info && !collapsed && this.groupFolded.has(k) && !r.w.active) continue;
@@ -311,7 +367,22 @@ def p_repo_groups(t):
 
 """
     sub("  // Only what's unusual, after the name", methods + "  // Only what's unusual, after the name", "gitTail 註解")
+    sub("    const list = this.grouped(t, collapsed);", "    if (find(layout(), \"spacebar\")) return this.bar(t);\n    const list = this.grouped(t, collapsed);", "render 清單")
     return t
+
+
+def p_tabs(t):
+    """tabs：版面有 tools 節點（頂部工具列版面）時，不畫自己的「＋」——它改放在工具區的最右邊。"""
+    old = '      .child(button("tab-new", "+", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 })))\n'
+    new = '      .when(!find(root, "tools"), el => el.child(button("tab-new", "+", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }))))\n'
+    if new in t:
+        return t
+    if t.count(old) != 1:
+        raise ValueError("tabs：找不到 ＋ 按鈕")
+    return t.replace(old, new)
+
+
+PATCHES["tabs"] = p_tabs
 
 
 def main():

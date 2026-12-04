@@ -49,13 +49,16 @@ export default class SidebarMenu extends View {
       return null;
     };
     const peekOn = shared("sidebar.hoverPeek") === true;
-    return v_flex().w_full().h(10 + ITEMS.length * 31 + 11 + ACTIONS.length * 31 + 11 + 31).bg(t.popover).p(5).text_size(12.8)
+    // tnb（頂部工具列版面，沒有側欄）：只留搜尋／設定／新增機器／瀏覽器；頁籤與「暫時展開」都和側欄有關，不顯示
+    const tnb = props()?.tnb === true;
+    const items = tnb ? [] : ITEMS;
+    return v_flex().w_full().h(10 + items.length * 31 + (tnb ? 0 : 11) + ACTIONS.length * 31 + (tnb ? 0 : 11 + 31)).bg(t.popover).p(5).text_size(12.8)
       .id("sidebar-menu").track_focus(this.handle)
       .on_key_down((e) => {
         if (e.modifiers.control || e.modifiers.platform || e.modifiers.alt) return;
         if (/^[1-4]$/.test(e.key)) this.pick(ITEMS[Number(e.key) - 1][0]);
       })
-      .children(ITEMS.map(([id, label], i) => {
+      .children(items.map(([id, label], i) => {
         const h = hint(id);
         return h_flex().id(`sm-${id}`).h(31).px(9).gap(10).rounded(7).items_center().flex_none()
           .text_color(t.foreground).hover((s) => s.bg(t.selected))
@@ -65,17 +68,16 @@ export default class SidebarMenu extends View {
           .child(div().text_size(11).text_color(t.dim).child(String(i + 1)));
       }))
       // 窄條時底下的搜尋 / 設定 / 新增機器都收進這裡
-      .child(div().h(1).mx(4).my(5).bg(t.border))
+      .when(!tnb, (el) => el.child(div().h(1).mx(4).my(5).bg(t.border)))
       .children(ACTIONS.map(([id, label, command, args]) => h_flex().id(`sa-${id}`).h(31).px(9).gap(10).rounded(7).items_center().flex_none()
         .text_color(t.foreground).hover((s) => s.bg(t.selected))
         .on_click(() => { closeOverlay(props().overlay); run(command, typeof args === "function" ? args() : args); })
         .child(div().flex_1().child(label))))
       // 勾選：窄條時滑鼠移上去就暫時展開側欄，移開就收回（不是永久展開）
-      .child(div().h(1).mx(4).my(5).bg(t.border))
-      .child(h_flex().id("sm-peek").h(31).px(9).gap(10).rounded(7).items_center().flex_none()
+      .when(!tnb, (el) => el.child(div().h(1).mx(4).my(5).bg(t.border)).child(h_flex().id("sm-peek").h(31).px(9).gap(10).rounded(7).items_center().flex_none()
         .text_color(t.foreground).hover((s) => s.bg(t.selected))
         .on_click(() => { setShared("sidebar.hoverPeek", !peekOn); closeOverlay(props().overlay); })
         .child(div().w(14).text_color(peekOn ? t.accent : t.dim).child(peekOn ? "☑" : "☐"))
-        .child(div().flex_1().child("移上去時暫時展開")));
+        .child(div().flex_1().child("移上去時暫時展開"))));
   }
 }

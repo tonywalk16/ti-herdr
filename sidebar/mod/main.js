@@ -183,8 +183,9 @@ export default class SidebarTabs extends View {
     const full = () => h_flex().size_full().px(8).items_center().bg(t.chrome)
       .child(h_flex().id("st-scroll").flex_1().min_w(0).h_full().items_center().gap(2).overflow_x_scrollbar().track_scroll(this.scroll)
         .on_size_change((_size, cx) => { this.scroll.scroll_to_item(ai); cx.notify(); })   // 寬度變了或切頁籤：把目前的頁籤捲進可視範圍
-        .children(TABS.map(([id, label]) => {
+        .children(TABS.map(([id, label0]) => {
         const on = active === id;
+        const label = id === "sidebar-lists" && find(layout(), "spacebar") ? "Agents" : label0;   // 頂部有 space 列的版面：這一頁只剩 Agents
         return h_flex().id(`st-${id}`).h(26).px(9).gap(6).flex_none().items_center().rounded(6).text_size(12)
           .bg(on ? t.selected : t.chrome).text_color(on ? t.foreground : t.muted)
           .hover((s) => s.bg(t.hover))

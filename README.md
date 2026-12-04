@@ -121,6 +121,12 @@ agent 提問 ──hook──> ~/.local/state/herdr-decisions/pending/<session>.
   - **組內排序**：repo 之間按字母（不分大小寫、數字照數值）；同一個 repo 的 checkout 在前，worktree 縮在後面。這是用真正的 `space.move` 重排，所以拖曳單一空間的順序會被排回去；
     不想要就把 `spaces/main.js` 裡的 `ALPHA` 改成 `false`（組內維持原順序，分組與組的順序不變）。
   - 窄條模式不顯示標題、不能折疊，順序仍依分組排。
+- **頂部工具列版面**（`layouts/main-decisions-top.json`，`install.sh` 會一併裝上，不覆蓋原本的版面）：**完全沒有左側欄**，終端機佔滿全寬。切換版面：`ctrl-shift-l` 輪流切，或指令面板「切換版面」；`layout.switch {name:"main-decisions-top"}`。
+  - **第一列：space 列**（節點 `spacebar`，高 38px）：同一個 `spaces` mod，`patches/rail.py` 讓它偵測到版面有 `spacebar` 節點就畫成橫向——每一組是一個標題（折疊、拖曳排序、右鍵改別名，操作和側欄版一樣），後面接該組的 space 分頁（點一下切換、右鍵選單、有 agent 在等你會帶點），「＋」（新增空間）固定在最前面，不跟著捲動。
+    太多放不下時橫向捲動，切到某個 space 會自動捲到看得見的位置。左右留白和第二列一樣是 10px；只有在 macOS、沒有標題列、非全螢幕時，左邊才多留位置給視窗的紅黃綠按鈕（規則和內建 tabs mod 的 `lightsPadding` 相同）。折疊、別名、組順序與側欄版共用同一份設定。
+  - **第二列：分頁列切成左右各一半**（節點 `tabrow`）：左半是 tab（內建 `tabs`），右半是工具區（`topbar/tools`，安裝成 `topbar-tools` mod）：搜尋、**Agents▾**、**待決策▾**（有題目時帶題數）、**Files▾**、**Changes▾**、≡、最右邊的「＋」（新增 tab，開的是和原本分頁列「＋」同一個選單；`patches/rail.py` 讓 tabs mod 在這個版面不再畫自己的「＋」）。
+    每個「▾」都在滑鼠旁彈出一個面板（`openOverlay` popup，直接重用原本的 agents／decisions／files／changes mod），點外面就收回。≡ 是搜尋／設定／新增機器／瀏覽器（`sidebar-menu` 的 `tnb` 模式，不含側欄頁籤與「暫時展開」）。
+  - 限制：工具區自己每 2 秒數待決策題數；Changes 沒有「有未看過的異動」的藍點（那個判斷在側欄頁籤列裡，這個版面沒有它）；`sidebar-tabs.go:…` 的快捷鍵（`cmd-shift-e`／`cmd-shift-g` 等）在這個版面無效。
 - **移上去時暫時展開**（選單勾選，存在 localStorage，預設關）：滑鼠在窄條範圍停留 0.25 秒就把側欄展開，離開側欄範圍 0.35 秒就收回原本的寬度。
   按 `»` 或在選單選頁籤視為「固定展開」，不會再自動收回。副作用：側欄是版面的一欄，不是浮在上面，每次展開／收回中間的 terminal 都會被推窄、重新排版一次。
 - **側欄頁籤快捷鍵**（寫在 `~/.config/herdr-app/keys.json`，由 `sidebar-tabs` mod 的 `next` / `prev` / `go:<id>` 指令處理）：
