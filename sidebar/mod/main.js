@@ -1,6 +1,6 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { agents, spaces, panes, focused, run, theme, layout, setShared, shared, checking, exec, openOverlay, settings } from "herdr";
+import { agents, spaces, panes, focused, run, theme, layout, setShared, shared, checking, exec, openOverlay, settings, nextCommand } from "herdr";
 
 // 左側欄的頁籤列：空間 / 待決策 / Files / Changes。
 // 內建的頁籤列沒辦法放「還有幾題等你回答」，而待決策的重點就是不能被忘記，所以自己畫，並在「待決策」旁顯示題數。
@@ -45,6 +45,21 @@ export default class SidebarTabs extends View {
     this.seen = {};       // git 資料夾 -> 你上次在 Changes 頁籤看到的狀態
     this.changed = false; // Changes 有你還沒看過的異動
     if (checking()) { this.count = 3; this.changed = true; return; }
+    // 快捷鍵：keys.json 綁 `sidebar-tabs.next` / `sidebar-tabs.prev`（左右循環）、`sidebar-tabs.go:<頁籤 id>`（直接跳）
+    cx.spawn(async (cx) => {
+      for (;;) {
+        const c = String(await nextCommand());
+        const now = TABS.findIndex(([id]) => id === (find(layout(), "sidebar-stack")?.active ?? "sidebar-lists"));
+        let to = null;
+        if (c === "next") to = TABS[(now + 1) % TABS.length][0];
+        else if (c === "prev") to = TABS[(now + TABS.length - 1) % TABS.length][0];
+        else if (c.startsWith("go:") && TABS.some(([id]) => id === c.slice(3))) to = c.slice(3);
+        if (!to) continue;
+        if (narrow()) expandThen(to);   // 窄條放不下內容：先展開再切
+        else run("layout.select", { stack: "sidebar-stack", child: to });
+        cx.notify();
+      }
+    });
     // Files / Changes 已經搬進左側欄頁籤，隱藏上方分頁列右邊那兩個舊按鈕（它們指向已不存在的右側面板）
     if ((shared("workspace.panels") ?? []).length) setShared("workspace.panels", []);
     // hover 暫時展開：設定存在 localStorage，選單那邊用共用狀態切換

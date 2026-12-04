@@ -103,6 +103,13 @@ agent 提問 ──hook──> ~/.local/state/herdr-decisions/pending/<session>.
   收起來時如果停在待決策／Files／Changes，會自動切回空間（窄條只放得下空間列表）。
 - **移上去時暫時展開**（選單勾選，存在 localStorage，預設關）：滑鼠在窄條範圍停留 0.25 秒就把側欄展開，離開側欄範圍 0.35 秒就收回原本的寬度。
   按 `»` 或在選單選頁籤視為「固定展開」，不會再自動收回。副作用：側欄是版面的一欄，不是浮在上面，每次展開／收回中間的 terminal 都會被推窄、重新排版一次。
+- **側欄頁籤快捷鍵**（寫在 `~/.config/herdr-app/keys.json`，由 `sidebar-tabs` mod 的 `next` / `prev` / `go:<id>` 指令處理）：
+  `ctrl-alt-→` / `ctrl-alt-←` 依序切到下一個／上一個頁籤（到頭會繞回），`ctrl-alt-1…4` 直接跳到 空間／待決策／Files／Changes；
+  `cmd-shift-e`（Files）、`cmd-shift-g`（Changes）原本指向已移除的右側面板，已改指到側欄頁籤。窄條時切頁籤會先展開側欄。
+  （`cmd-l` 的 `layout.toggle:panel` 仍指向已移除的面板，目前沒作用。）
+- **終端機右鍵選單**（`terminal-menu`，版面檔設 `"terminal_menu": "terminal-menu"`）：複製自內建 `menu`，
+  右鍵的終端機若跑著 Claude Code，多出「複製 session 名稱 · xxx」和「複製 session ID」。名稱就是 `ListAgents` 列出、`SendMessage` 用的位址。
+  做法：`hc get <終端機> --json` 的 `foreground.pid` → `~/.claude/sessions/<pid>.json` 的 `name`／`sessionId`。這是整份複製，內建選單日後有更新要自己比對。
 - **新增空間（專案）**：Spaces 標題列的 `＋` 會開「新增空間」視窗（`sidebar/space-add`，裝成 mod `space-add`），不再只用目前聚焦的資料夾。
   清單自動推薦：① 在 Claude Code 用過的資料夾（讀 `~/.claude/projects` 各 session 的 `cwd`，依最近使用排序）② `~/Documents/works/code` 底下的 git 專案（深度 4，路徑改 `main.js` 的 `WORK_ROOT`）。
   已經開著的空間不列；`/private`、`/tmp`、agent-workspaces、scratchpad 之類的暫存路徑會略過。可勾選多個、「全選最近用過」，也可貼路徑按 Enter 加入；按「新增 N 個空間」每個資料夾開一個空間（名稱用資料夾名，最後一個會被切過去）。

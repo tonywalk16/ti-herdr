@@ -44,6 +44,13 @@ install -m 644 "$HERE/sidebar/space-add/main.js" "$SPACEADD/main.js"
 install -m 644 "$HERE/sidebar/space-add/mod.json" "$SPACEADD/mod.json"
 herdr-app check "$SPACEADD"
 
+# 終端機右鍵選單（多了複製 session 名稱／ID）；要啟用還需要版面檔的 terminal_menu 欄位（--layout）
+TMENU="$HOME/.config/herdr-app/mods/terminal-menu"
+mkdir -p "$TMENU"
+install -m 644 "$HERE/terminal-menu/main.js" "$TMENU/main.js"
+install -m 644 "$HERE/terminal-menu/mod.json" "$TMENU/mod.json"
+herdr-app check "$TMENU"
+
 # 版面檔：只在明確加 --layout 時才覆蓋（會動到整個視窗的配置，先備份）
 if [ "${1:-}" = "--layout" ]; then
   LAYOUT="$HOME/.config/herdr-app/layouts/main-decisions.json"
