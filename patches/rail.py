@@ -29,11 +29,18 @@ def cut(text, start, end, repl):
 def p_spaces(t):
     old = "      .id(`space-${w.id}`)\n      .relative()\n      .w(RAIL_CELL)"
     new = "      .id(`space-${w.id}`)\n      .tooltip(w.name)\n      .relative()\n      .w(RAIL_CELL)"
-    if new in t:
-        return t
-    if t.count(old) != 1:
-        raise ValueError("spaces：找不到窄條格子")
-    return t.replace(old, new)
+    if new not in t:
+        if t.count(old) != 1:
+            raise ValueError("spaces：找不到窄條格子")
+        t = t.replace(old, new)
+    # Spaces 標題列的 ＋：原本直接用目前資料夾開空間，改成開「新增空間」視窗（推薦資料夾、批量勾選）
+    o2 = '.on_click(() => run("space.new")).child(svg("mods/workspace-chrome/plus.svg")'
+    n2 = '.on_click(() => openOverlay({ mod: "space-add", kind: "dialog", width: 600 })).child(svg("mods/workspace-chrome/plus.svg")'
+    if n2 not in t:
+        if t.count(o2) != 1:
+            raise ValueError("spaces：找不到 ＋ 按鈕")
+        t = t.replace(o2, n2)
+    return t
 
 
 def p_agents(t):

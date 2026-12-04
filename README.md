@@ -103,8 +103,11 @@ agent 提問 ──hook──> ~/.local/state/herdr-decisions/pending/<session>.
   收起來時如果停在待決策／Files／Changes，會自動切回空間（窄條只放得下空間列表）。
 - **移上去時暫時展開**（選單勾選，存在 localStorage，預設關）：滑鼠在窄條範圍停留 0.25 秒就把側欄展開，離開側欄範圍 0.35 秒就收回原本的寬度。
   按 `»` 或在選單選頁籤視為「固定展開」，不會再自動收回。副作用：側欄是版面的一欄，不是浮在上面，每次展開／收回中間的 terminal 都會被推窄、重新排版一次。
+- **新增空間（專案）**：Spaces 標題列的 `＋` 會開「新增空間」視窗（`sidebar/space-add`，裝成 mod `space-add`），不再只用目前聚焦的資料夾。
+  清單自動推薦：① 在 Claude Code 用過的資料夾（讀 `~/.claude/projects` 各 session 的 `cwd`，依最近使用排序）② `~/Documents/works/code` 底下的 git 專案（深度 4，路徑改 `main.js` 的 `WORK_ROOT`）。
+  已經開著的空間不列；`/private`、`/tmp`、agent-workspaces、scratchpad 之類的暫存路徑會略過。可勾選多個、「全選最近用過」，也可貼路徑按 Enter 加入；按「新增 N 個空間」每個資料夾開一個空間（名稱用資料夾名，最後一個會被切過去）。
 - **補丁 `patches/rail.py`**（改 Herdr 內建 mod，要手動套用）：窄條裡空間格子、agent 格子的滑鼠提示（名稱，和展開時那一列的文字一致），
-  拿掉窄條最下面內建的 `»`，並在展開時頂端列（Herdr／搜尋／收合）的搜尋與收合之間加上 `≡`（同一個選單）。`python3 -I patches/rail.py` 套用（可重複執行），`--revert` 還原；備份在 `~/.local/share/herdr-decisions/builtin-backup/`。
+  拿掉窄條最下面內建的 `»`，把 Spaces 的 `＋` 改成開「新增空間」視窗，並在展開時頂端列（Herdr／搜尋／收合）的搜尋與收合之間加上 `≡`（同一個選單）。`python3 -I patches/rail.py` 套用（可重複執行），`--revert` 還原；備份在 `~/.local/share/herdr-decisions/builtin-backup/`。
   Herdr 更新後內建 mod 會被換回原版，蓋掉的話再套用一次。
 - 安裝：`sh install.sh --layout`（會先備份現有版面到 `~/.local/share/herdr-decisions/`）。不加 `--layout` 不會動版面。
 - 還原：備份檔 `layout-main-decisions.json.bak-<時間>`；或 `ctrl-alt-shift-escape` 回到預設版面。

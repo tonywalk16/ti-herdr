@@ -37,6 +37,13 @@ install -m 644 "$HERE/sidebar/menu/main.js" "$MENU/main.js"
 install -m 644 "$HERE/sidebar/menu/mod.json" "$MENU/mod.json"
 herdr-app check "$MENU"
 
+# 新增空間視窗（推薦資料夾、批量勾選）；Spaces 標題列的 ＋ 由 patches/rail.py 改成開它
+SPACEADD="$HOME/.config/herdr-app/mods/space-add"
+mkdir -p "$SPACEADD"
+install -m 644 "$HERE/sidebar/space-add/main.js" "$SPACEADD/main.js"
+install -m 644 "$HERE/sidebar/space-add/mod.json" "$SPACEADD/mod.json"
+herdr-app check "$SPACEADD"
+
 # 版面檔：只在明確加 --layout 時才覆蓋（會動到整個視窗的配置，先備份）
 if [ "${1:-}" = "--layout" ]; then
   LAYOUT="$HOME/.config/herdr-app/layouts/main-decisions.json"
