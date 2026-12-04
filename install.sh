@@ -55,6 +55,8 @@ herdr-app check "$TMENU"
 BROWSER="$HOME/.config/herdr-app/mods/browser"
 mkdir -p "$BROWSER"
 for f in main.js link.js mod.json; do install -m 644 "$HERE/browser/$f" "$BROWSER/$f"; done
+mkdir -p "$SHARE/browser"
+install -m 755 "$HERE/browser/open-chrome.sh" "$SHARE/browser/open-chrome.sh"   # 開 Chrome 並擺到螢幕一側（main.js、link.js 共用）
 herdr-app check "$BROWSER"
 
 # 瀏覽器 tab（原型）：mod ＋ 後端（start.sh 啟動 headless Chromium／Chrome 與 cdp.mjs）

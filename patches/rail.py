@@ -9,7 +9,7 @@
   workspace-chrome/main.js  展開時最上面那一列（Herdr、搜尋、收合）加一個 ≡，開啟和窄條一樣的選單
   agents/main.js  窄條裡的 agent 格子加滑鼠提示：「空間 · 標題」，和展開時那一列的文字一致
                   拿掉窄條最下面的 »（展開鈕改放在最上面，見 sidebar/mod）
-  new-menu/main.js  右上 ＋ 選單的 New space 下面加一列「Browser…」，開瀏覽器 tab（browser-tab）；選單高度多 31
+  new-menu/main.js  右上 ＋ 選單的 New space 下面加一列「Browser…」，開瀏覽器入口視窗（browser mod）；選單高度多 31
 備份放在 ~/.local/share/herdr-decisions/builtin-backup/。
 """
 import os, shutil, sys
@@ -84,13 +84,13 @@ PATCHES = {"spaces": p_spaces, "agents": p_agents, "workspace-chrome": p_chrome}
 
 
 def p_new_menu(t):
-    # 「Browser…」開一個瀏覽器 tab（browser-tab）；tab 名稱先用 bt-<id>，mod 靠它找到自己的 tab 再改成頁面標題
+    # 「Browser…」開瀏覽器入口視窗（browser mod）：本機位址自動開內嵌分頁，其他用 Chrome，不是網址就搜尋
     row = ('      .child(this.row("browser", div().w(14).child("\\u25ce"), "Browser\\u2026", '
-           '() => { const id = Math.random().toString(36).slice(2, 10); run("tab.new", { space: space?.id, mod: "browser-tab", name: "bt-" + id, props: { id } }); }, ""));\n')
-    old_row = ('      .child(this.row("browser", div().w(14).child("\\u25ce"), "Browser\\u2026", '
-               '() => openOverlay({ mod: "browser", kind: "dialog", width: 560 }), ""));\n')   # 舊版補丁（開網址列視窗）升級
-    if old_row in t:
-        return t.replace(old_row, row)
+           '() => openOverlay({ mod: "browser", kind: "dialog", width: 560 }), ""));\n')
+    tab_row = ('      .child(this.row("browser", div().w(14).child("\\u25ce"), "Browser\\u2026", '
+               '() => { const id = Math.random().toString(36).slice(2, 10); run("tab.new", { space: space?.id, mod: "browser-tab", name: "bt-" + id, props: { id } }); }, ""));\n')   # 上一版（直接開內嵌分頁）升級
+    if tab_row in t:
+        return t.replace(tab_row, row)
     if 'this.row("browser"' in t:
         return t
     tail = '"", Boolean(space)));\n  }\n}'

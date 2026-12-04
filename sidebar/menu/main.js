@@ -17,8 +17,7 @@ const ACTIONS = [
   ["search", "搜尋", "mod.open", { name: "picker" }],
   ["settings", "設定", "app.settings", undefined],
   ["machine", "新增機器…", "mod.open", { name: "machine-add" }],
-  // 開瀏覽器 tab：args 用函式，每次點才產生新的 id（tab 名稱 bt-<id>，browser-tab 靠它找到自己的 tab）
-  ["browser", "瀏覽器", "tab.new", () => { const id = Math.random().toString(36).slice(2, 10); return { mod: "browser-tab", name: `bt-${id}`, props: { id } }; }],
+  ["browser", "瀏覽器…", "mod.open", { name: "browser" }],
 ];
 
 export default class SidebarMenu extends View {

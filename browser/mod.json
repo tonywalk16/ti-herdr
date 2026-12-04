@@ -1,1 +1,10 @@
-{ "place": "none", "title": "瀏覽器", "overlay": { "kind": "dialog", "width": 560 }, "link_handlers": [{ "kind": "url", "pattern": "^https?://" }] }
+{
+  "place": "none",
+  "title": "瀏覽器",
+  "overlay": { "kind": "dialog", "width": 560 },
+  "link_handlers": [{ "kind": "url", "pattern": "^https?://" }],
+  "palette": [
+    { "title": "瀏覽器：開啟網址或搜尋…", "command": "mod.open", "args": { "name": "browser" }, "words": "browser chrome url web 網頁 網址 搜尋 search" },
+    { "title": "瀏覽器：開內嵌分頁（localhost、文件）", "command": "tab.new", "args": { "mod": "browser-tab" }, "words": "browser tab localhost docs 內嵌 分頁" }
+  ]
+}
