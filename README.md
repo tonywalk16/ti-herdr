@@ -98,12 +98,13 @@ agent 提問 ──hook──> ~/.local/state/herdr-decisions/pending/<session>.
   - 搜尋：開啟跳轉面板。
   - `≡`：選單（`sidebar/menu/`）。列出空間／待決策／Files／Changes，旁邊帶提示（題數、藍點、agent 狀態點），選了會自動展開側欄再切過去
     （窄條裡看不了內容）；下面是搜尋／設定／新增機器；最下面是勾選項「移上去時暫時展開」。`≡` 右上角的點代表選單裡有事要看（待決策 > Changes > 空間）。
-  - 窄條最下面原本那一組（`»`、設定、新增機器）不需要了：底下的設定列在窄條時由頁籤列 mod 隱藏（展開時還原），內建的 `»` 由補丁拿掉。
+  - 窄條最下面原本那一組（`»`、設定、新增機器）不需要了：左下角的設定列（`sidebar-footer`）不論展開或窄條都隱藏，設定／新增機器只在 `≡` 選單裡；內建的 `»` 由補丁拿掉。
+  拖到窄條範圍（小於 160px）但還沒到最窄時，放開後約 0.5 秒會自動縮到最窄（44px）。
   收起來時如果停在待決策／Files／Changes，會自動切回空間（窄條只放得下空間列表）。
 - **移上去時暫時展開**（選單勾選，存在 localStorage，預設關）：滑鼠在窄條範圍停留 0.25 秒就把側欄展開，離開側欄範圍 0.35 秒就收回原本的寬度。
   按 `»` 或在選單選頁籤視為「固定展開」，不會再自動收回。副作用：側欄是版面的一欄，不是浮在上面，每次展開／收回中間的 terminal 都會被推窄、重新排版一次。
 - **補丁 `patches/rail.py`**（改 Herdr 內建 mod，要手動套用）：窄條裡空間格子、agent 格子的滑鼠提示（名稱，和展開時那一列的文字一致），
-  並拿掉窄條最下面內建的 `»`。`python3 -I patches/rail.py` 套用（可重複執行），`--revert` 還原；備份在 `~/.local/share/herdr-decisions/builtin-backup/`。
+  拿掉窄條最下面內建的 `»`，並在展開時頂端列（Herdr／搜尋／收合）的搜尋與收合之間加上 `≡`（同一個選單）。`python3 -I patches/rail.py` 套用（可重複執行），`--revert` 還原；備份在 `~/.local/share/herdr-decisions/builtin-backup/`。
   Herdr 更新後內建 mod 會被換回原版，蓋掉的話再套用一次。
 - 安裝：`sh install.sh --layout`（會先備份現有版面到 `~/.local/share/herdr-decisions/`）。不加 `--layout` 不會動版面。
 - 還原：備份檔 `layout-main-decisions.json.bak-<時間>`；或 `ctrl-alt-shift-escape` 回到預設版面。

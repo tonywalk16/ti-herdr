@@ -1,6 +1,13 @@
 import { View, div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { theme, run, props, closeOverlay, setShared, shared } from "herdr";
+import { theme, run, props, closeOverlay, setShared, shared, layout } from "herdr";
+
+function find(node, id) {
+  if (node?.id === id) return node;
+  for (const c of node?.children ?? []) { const f = find(c, id); if (f) return f; }
+  return null;
+}
+const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
 
 // 窄條裡 ≡ 按鈕跳出的選單：選要看哪一個頁籤（旁邊帶提示）。
 // 選了之後會把側欄展開回原本的寬度再切過去：窄條只有 44px，待決策／檔案樹在裡面看不了。
@@ -21,9 +28,11 @@ export default class SidebarMenu extends View {
   pick(id) {
     closeOverlay(props().overlay);
     setShared("sidebar.peek", null);   // 選頁籤 = 要固定展開，不是 hover 暫時展開
-    const w = Number(shared("sidebar.width"));
-    setShared("sidebar.collapsed", false);
-    run("layout.resize", { id: "sidebar", px: w >= 300 ? w : 340 });
+    if (narrow()) {   // 窄條：先展開回原本的寬度（已經是展開的就只切頁籤，不動寬度）
+      const w = Number(shared("sidebar.width"));
+      setShared("sidebar.collapsed", false);
+      run("layout.resize", { id: "sidebar", px: w >= 300 ? w : 340 });
+    }
     run("layout.select", { stack: "sidebar-stack", child: id });
   }
 

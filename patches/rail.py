@@ -6,6 +6,7 @@
 
 改的內容：
   spaces/main.js  窄條裡的空間格子（只顯示編號）加滑鼠提示：空間名稱
+  workspace-chrome/main.js  展開時最上面那一列（Herdr、搜尋、收合）加一個 ≡，開啟和窄條一樣的選單
   agents/main.js  窄條裡的 agent 格子加滑鼠提示：「空間 · 標題」，和展開時那一列的文字一致
                   拿掉窄條最下面的 »（展開鈕改放在最上面，見 sidebar/mod）
 備份放在 ~/.local/share/herdr-decisions/builtin-backup/。
@@ -51,7 +52,24 @@ def p_agents(t):
     return t
 
 
-PATCHES = {"spaces": p_spaces, "agents": p_agents}
+def p_chrome(t):
+    imp_old = 'import { theme, run, props, window, shared, setShared, updates, layout } from "herdr";'
+    imp_new = 'import { theme, run, props, window, shared, setShared, updates, layout, openOverlay } from "herdr";'
+    if imp_new not in t:
+        if t.count(imp_old) != 1:
+            raise ValueError("workspace-chrome：找不到 import 行")
+        t = t.replace(imp_old, imp_new)
+    anchor = '      // On the macOS rail the traffic lights fill the row; the agents list\'s » unfolds it.\n'
+    menu = ('      .when(!collapsed, el => el.child(this.button("sidebar-menu", div().text_size(16).child("\u2261"), '
+            '() => openOverlay({ mod: "sidebar-menu", kind: "popup", width: 190, height: 280 }))))\n')   # 280 要和 sidebar/mod 的 MENU_HEIGHT 一致
+    if menu not in t:
+        if t.count(anchor) != 1:
+            raise ValueError("workspace-chrome：找不到頂端列的位置")
+        t = t.replace(anchor, menu + anchor)
+    return t
+
+
+PATCHES = {"spaces": p_spaces, "agents": p_agents, "workspace-chrome": p_chrome}
 
 
 def main():

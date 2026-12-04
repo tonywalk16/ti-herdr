@@ -8,6 +8,7 @@ import { agents, spaces, panes, focused, run, theme, layout, setShared, shared, 
 const TABS = [["sidebar-lists", "空間", "空"], ["decisions", "待決策", "決"], ["files", "Files", "檔"], ["changes", "Changes", "改"]];
 const PENDING = "$HOME/.local/state/herdr-decisions/pending";
 const HEAD_FULL = 36;   // 展開時頁籤列的高度
+const RAIL_PX = 44;    // 窄條的寬度（版面允許的最小值）
 const HEAD_RAIL = 104;  // 窄條時頁籤列的高度：三個按鈕一列一個（展開 / 搜尋 / 選單）
 const MENU_HEIGHT = 10 + (4 + 3 + 1) * 31 + 22;   // 選單的高度，要和 sidebar/menu 的列數一致（4 個頁籤、3 個動作、1 個勾選、2 條分隔線）
 
@@ -86,15 +87,21 @@ export default class SidebarTabs extends View {
     });
   }
 
-  // 窄條時：頁籤列加高（按鈕一列一個），底下的設定 / 新增機器列藏起來（收進選單）；展開時還原。
-  // 這兩個節點的大小與顯示是版面的點擊狀態，由這裡依側欄寬度維持。
+  // 窄條時頁籤列加高（按鈕一列一個）；左下角的設定 / 新增機器列一律藏起來（都收進選單了）。
+  // 這兩個節點的大小與顯示是版面的點擊狀態，由這裡維持。
   fit() {
     const root = layout(), n = narrow(), now = Date.now();
+    // 拖到「已經是窄條模式、但還沒到最窄」的寬度時（格子被撐得很寬），停住 0.5 秒後自動縮到最窄；拖曳途中寬度一直在變，不會被打斷
+    const px = find(root, "sidebar")?.size?.px;
+    if (n && px > RAIL_PX + 2) {
+      if (this.snapPx !== px) { this.snapPx = px; this.snapAt = now; }
+      else if (now - this.snapAt > 500) { this.snapAt = now; run("layout.resize", { id: "sidebar", px: RAIL_PX }); }
+    } else this.snapPx = null;
     if (now - (this.fitAt ?? 0) < 800) return;
     const head = find(root, "sidebar-head")?.size?.px, foot = find(root, "sidebar-footer");
     const want = n ? HEAD_RAIL : HEAD_FULL;
     if (head !== undefined && Math.abs(head - want) > 0.5) { this.fitAt = now; run("layout.resize", { id: "sidebar-head", px: want }); }
-    if (foot && Boolean(foot.hidden) !== n) { this.fitAt = now; run(n ? "layout.hide" : "layout.show", { id: "sidebar-footer" }); }
+    if (foot && !foot.hidden) { this.fitAt = now; run("layout.hide", { id: "sidebar-footer" }); }   // 設定 / 新增機器都在選單裡，左下角不需要
   }
 
   // hover 暫時展開：滑鼠在窄條範圍停留 250ms 就展開，離開側欄範圍 350ms 就收回去。
