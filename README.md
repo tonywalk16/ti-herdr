@@ -92,6 +92,9 @@ agent 提問 ──hook──> ~/.local/state/herdr-decisions/pending/<session>.
   | Changes | 藍點（Orca 的「未讀」色） | 目前聚焦資料夾的 git 狀態和你上次在 Changes 頁籤看到的不同；切進去就當作已讀。每 4 秒唯讀查一次，不更新 index、不留鎖 |
   | 空間 | 橘點／淡色點 | 有 agent 在等你（`blocked`）／剛完成（`done`） |
   | Files | 無 | 檔案樹隨時在變，沒有「有異動」的意義 |
+- 側欄收成窄條時（寬度小於 160px，實際約 44px）：四個頁籤排不下，頁籤列改成**一個按鈕**。有事要看時顯示最該看的頁籤的單字
+  （決／改／空）並用提示色，優先順序：待決策 > Changes > 空間；沒事時顯示「≡」。按下去會把側欄展開回原本的寬度（至少 300px）
+  並切到那個頁籤。收起來時如果停在待決策／Files／Changes，會自動切回空間（窄條只放得下空間列表）。
   限制：聚焦的資料夾不是 git repo（或在別台機器上）時，Changes 不會有點。
 - 安裝：`sh install.sh --layout`（會先備份現有版面到 `~/.local/share/herdr-decisions/`）。不加 `--layout` 不會動版面。
 - 還原：備份檔 `layout-main-decisions.json.bak-<時間>`；或 `ctrl-alt-shift-escape` 回到預設版面。

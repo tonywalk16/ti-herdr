@@ -5,7 +5,7 @@ import { agents, spaces, panes, focused, run, theme, layout, setShared, shared, 
 // 左側欄的頁籤列：空間 / 待決策 / Files / Changes。
 // 內建的頁籤列沒辦法放「還有幾題等你回答」，而待決策的重點就是不能被忘記，所以自己畫，並在「待決策」旁顯示題數。
 // 這個 mod 一直都顯示（頁籤內容被切走時不一定在執行），所以由它自己每 2 秒數一次題數。
-const TABS = [["sidebar-lists", "空間"], ["decisions", "待決策"], ["files", "Files"], ["changes", "Changes"]];
+const TABS = [["sidebar-lists", "空間", "空"], ["decisions", "待決策", "決"], ["files", "Files", "檔"], ["changes", "Changes", "改"]];
 const PENDING = "$HOME/.local/state/herdr-decisions/pending";
 
 // 目前聚焦的資料夾（和 Changes 頁籤用同一套判斷）；在別台機器上的就不看
@@ -14,6 +14,17 @@ function location() {
   const pane = f?.pane ? panes().find((p) => p.pane === f.pane) : null;
   const on = f?.pane === null ? (f.terminal?.includes("/") ? f.terminal.split("/")[0] : null) : space?.machine ?? null;
   return { cwd: pane?.cwd || f?.cwd || space?.folder, on };
+}
+
+// 側欄收成窄條的判斷和 agents mod 一致：看寬度，不看旗標（拖窄也算）
+const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
+
+// 窄條裡待決策／檔案樹放不下，點按鈕時先把側欄展開回原本的寬度（至少 300px），再切到該頁籤
+function expandThen(id) {
+  const w = Number(shared("sidebar.width"));
+  setShared("sidebar.collapsed", false);
+  run("layout.resize", { id: "sidebar", px: w >= 300 ? w : 340 });
+  run("layout.select", { stack: "sidebar-stack", child: id });
 }
 
 function find(node, id) {
@@ -32,6 +43,11 @@ export default class SidebarTabs extends View {
     if ((shared("workspace.panels") ?? []).length) setShared("workspace.panels", []);
     cx.timer.every(2000, (cx) => this.scan(cx));
     cx.timer.every(4000, (cx) => this.scanGit(cx));
+    cx.timer.every(1000, () => {
+      // 側欄被收成窄條時，如果停在待決策 / Files / Changes（放不下），切回空間列表；剛按按鈕展開的那幾秒不動
+      if (Date.now() < (this.hold ?? 0) || !narrow()) return;
+      if ((find(layout(), "sidebar-stack")?.active ?? "sidebar-lists") !== "sidebar-lists") run("layout.select", { stack: "sidebar-stack", child: "sidebar-lists" });
+    });
     this.scan(cx);
     this.scanGit(cx);
   }
@@ -78,11 +94,17 @@ export default class SidebarTabs extends View {
   render() {
     const t = theme();
     const active = find(layout(), "sidebar-stack")?.active ?? "sidebar-lists";
-    // 空間頁籤：有 agent 在等你（blocked）或剛完成（done）；切到別的頁籤時才看得出來
+    // 各頁籤的提示色（沒有就是 null）：待決策有題目、Changes 有沒看過的異動、空間有 agent 在等你或剛完成
     const list = agents();
-    const need = list.some((a) => a.status === "blocked") ? t.blocked : list.some((a) => a.status === "done") ? t.done : null;
+    const mark = {
+      "sidebar-lists": list.some((a) => a.status === "blocked") ? t.blocked : list.some((a) => a.status === "done") ? t.done : null,
+      decisions: this.count > 0 ? t.blocked : null,
+      files: null,
+      changes: this.changed ? t.accent : null,
+    };
     const dot = (color) => div().size(7).rounded(4).flex_none().bg(color);
-    return h_flex().size_full().px(8).gap(2).items_center().bg(t.chrome)
+
+    const full = () => h_flex().size_full().px(8).gap(2).items_center().bg(t.chrome)
       .children(TABS.map(([id, label]) => {
         const on = active === id;
         return h_flex().id(`st-${id}`).h(26).px(9).gap(6).items_center().rounded(6).text_size(12)
@@ -90,10 +112,28 @@ export default class SidebarTabs extends View {
           .hover((s) => s.bg(t.hover))
           .on_click(() => run("layout.select", { stack: "sidebar-stack", child: id }))
           .child(label)
-          .when(id === "sidebar-lists" && !on && need, (el) => el.child(dot(need)))
-          .when(id === "changes" && !on && this.changed, (el) => el.child(dot(t.accent)))
+          .when(id !== "decisions" && !on && mark[id], (el) => el.child(dot(mark[id])))
           .when(id === "decisions" && this.count > 0, (el) => el.child(
             div().px(5).h(15).rounded(8).bg(t.blocked).text_color(t.accent_foreground).text_size(10.5).font_semibold().child(String(this.count))));
       }));
+
+    // 窄條（側欄收起來，實際只有 44～76px）：四個頁籤排不下，只放一個按鈕。
+    // 有事要看時顯示最該看的那個頁籤的單字並用提示色（待決策 > Changes > 空間），沒事時顯示「≡」；
+    // 按下去就把側欄展開回原本的寬度，並切到那個頁籤（沒事就切到空間）。
+    const compact = () => {
+      const pick = ["decisions", "changes", "sidebar-lists"].find((id) => mark[id]) ?? null;
+      const glyph = pick ? TABS.find((x) => x[0] === pick)[2] : "≡";
+      return h_flex().size_full().items_center().justify_center().bg(t.chrome)
+        .child(div().id("sc-open").relative().w(30).h(26).rounded(6).text_size(13)
+          .bg(t.raised).text_color(pick ? mark[pick] : t.muted)
+          .hover((s) => s.bg(t.hover))
+          .on_click(() => { this.hold = Date.now() + 4000; expandThen(pick ?? "sidebar-lists"); })
+          .child(h_flex().size_full().items_center().justify_center().font_semibold().child(glyph))
+          .when(pick === "decisions" && this.count > 0, (el) => el.child(
+            div().absolute().top(-3).right(-3).px(3).h(13).rounded(7).bg(t.blocked).text_color(t.accent_foreground).text_size(9.5).font_semibold().child(String(this.count)))));
+    };
+
+    if (checking()) { compact(); return full(); }   // 檢查模式：兩種畫法都跑一遍，確認用到的方法都存在
+    return narrow() ? compact() : full();
   }
 }
