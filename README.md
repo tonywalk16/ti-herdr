@@ -1,0 +1,124 @@
+# herdr
+
+Herdr.app（`~/.config/herdr-app/`）的客製化：把介面和習慣調成接近 Orca，並補上 Herdr 沒有的功能。
+這個資料夾是原始碼；安裝後 `~/.config` 與 `~/.local` 底下只是副本。
+
+## 目前內容
+
+### decisions：待決策收件匣
+
+所有 session / agent 問過、還沒被回答的問題，會一直留在右側「待決策」面板，直到你回答。
+不是鏡射畫面，而是 agent 提問當下由 hook 記下原文。
+
+```
+agent 提問 ──hook──> ~/.local/state/herdr-decisions/pending/<session>.json
+                                   │ (每 2 秒讀)
+                                   ▼
+                     decisions mod（Herdr 右側面板）
+                                   │ 點選項 / 回覆
+                                   ▼
+                     hc keys / hc send ──> 該 session 的 terminal
+你回應 ──hook(clear)──> 移除紀錄
+```
+
+| 提問種類 | 記錄時機 | 卡片上的動作 |
+|---|---|---|
+| 選擇題 | `PreToolUse`（`AskUserQuestion`） | 問題原文、每個選項加說明、點一下送出、可直接回覆 |
+| 要求授權 | `PermissionRequest` | 要執行的內容、允許（1）／拒絕（Esc） |
+| 文字提問 | `Stop`（最後一句以問號結尾） | 問題段落、解析出的編號選項、可直接回覆 |
+
+**什麼時候卡片才會消失**：只有你明確表態才算，絕不因為「後面又有別的訊息」就洗掉。
+
+| 卡片種類 | 消失條件 |
+|---|---|
+| 選擇題、授權 | 你點了選項／允許／拒絕、按 ×，或對應的工具真的完成了（`PostToolUse`），或回合結束、你又送出新訊息、session 結束 |
+| 文字提問 | 你點了選項、按「已解決」或 ×，或 session 結束。**在卡片上直接回覆不會移除卡片**（你送的可能只是回饋，不一定回答了這題），只顯示你回了什麼；你之後在 session 裡打字，卡片會提示「可能已回答」但仍保留 |
+
+每一題獨立一個檔案（`<session>__<ask|perm|text>-<時間>.json`），同一個 session 可以同時有好幾題未回答。
+
+**文字提問怎麼判斷**（`record.py` 的 `parse_question`）：
+- 問題 = 最後 12 行內最後一個以問號結尾的句子；問號後面如果接著「回我…／你說一聲／告訴我」這類回覆提示（80 字內），
+  整行仍算問題，提示獨立顯示在問題下面。問號後面是別的內容（例如「為什麼？因為快取。」）視為反問，不記錄。
+- 問題之後（連同選項）最多只能再有 1 行，否則視為文中反問，不記錄。
+- 選項只取「緊貼在問題前面或後面」的那一組條列，不會把更早的清單當選項。
+- 前文只回答「這題是針對什麼提的」，不是整則訊息。依序找、找到就停（`build_context`）：
+  1. 問題同一段裡、問題之前的句子（最多 6 行）；
+  2. 問題所在那一節：往前最近的小標題（`#` 標題、整行粗體、40 字內以「：」結尾的短句）到問題之間（最多 8 行）；
+  3. 都沒有，取緊貼在問題前的那一段（最多 5 行）。
+  每行最多 110 字；問題前的導語（以「：」結尾）不當前文。
+  卡片折疊時顯示「第一行（通常是標題）＋省略幾行＋最後 2 行」，按「展開前文」看這一節的全部（仍然不是整則訊息）。
+- 問題行前面還帶著一句話時（例如「…這樣改完會重啟。要我現在改嗎？」），前面的條列是說明，放進前文，不當選項；
+  只有問題獨立成一行、緊接在條列後面，條列才是選項。
+- 已知限制：沒有問號、只用語氣要你回應（例如「請告訴我你的決定。」）的訊息不會被抓到。
+
+**回答不擋人：先排隊，有空才送**（參考 ai-native 的 Reach：提問不卡住工作、每題有固定識別碼、只有一份紀錄）
+
+- 每張文字提問卡片有識別碼（例如 `Q-3xk2`，顯示在卡片右上）。你回答（點選項或直接回覆）時，不管 session 現在忙不忙，
+  都先寫進待送出佇列 `~/.local/state/herdr-decisions/outbox/`（檔案，面板重載、Herdr 重開都不會丟），卡片上顯示「⏳ 待送出」。
+- 面板每 2 秒檢查：session 不是 `working` 也不是 `blocked` 才送，一個 session 一次一筆、送完才輪下一筆。
+  送出的內容一律帶識別碼和題目，例如 `（回覆 Q-3xk2「要我做第 1 項嗎」）選 1：草稿存起來`，
+  agent 才知道你在回哪一題，不是對著畫面打字。送達後移到 `answered/` 留底。
+- 點選項：送達後卡片才移除。直接回覆：送達後卡片仍在，由你按「已解決」。
+- 卡片被你按 × 且紀錄已不在，佇列裡對應的回答會被丟掉，不會送到別的地方。
+- 只有選擇題／授權的「按鍵」仍要求 session 正在等（`blocked`）：對話框只有那時候才存在，按鍵不能排隊。
+  這兩種卡片在工具完成或回合結束時本來就會被清掉。
+- 輸入框打到一半的內容每 0.5 秒存進 `localStorage`，面板重載、Herdr 重開後還原；送出或「已解決」才清掉。
+
+### 快捷鍵
+
+`docs/keys.json.current` 是目前 `~/.config/herdr-app/keys.json` 的副本。對照表、查證依據與未對進去的項目見
+[`docs/orca-keymap.md`](docs/orca-keymap.md)。依據是 Orca `v1.4.287` 原始碼加上本機設定檔，不是官方文件
+（文件與原始碼不一致，例如分割是 `Cmd-D` 不是 `Cmd-\`）。重點：`cmd-j` 跳轉面板、`cmd+數字` 切 worktree、
+`ctrl+數字` 切 tab（與 Herdr 原本相反，已對調）、`cmd-k` 清除終端機。
+
+### themes/orca-dark.json：Orca 官方深色配色
+
+色碼取自本機安裝的 Orca（`client-*.css` 的 `.dark` 變數），不是憑印象。對應如下：
+
+| Herdr | Orca 變數 | 色碼 |
+|---|---|---|
+| `background`（終端機） / `canvas` | `--background` | `#0a0a0a` |
+| `foreground` | `--foreground` | `#f0f0f0` |
+| `chrome`（側欄、頂部列） / `popover` | `--sidebar` / `--popover` | `#171717` |
+| `raised` / `hover` / `selected` | `--secondary` / `--worktree-sidebar-accent` / `--accent` | `#262626` / `#353535` / `#404040` |
+| `border` / `input` | `--border` `#ffffff12` / `--input` `#ffffff26`（疊在 `#171717` 上換算成 `#rrggbb`） | `#272727` / `#3a3a3a` |
+| `muted` / `dim` | `--muted-foreground` / `--ring` | `#acacac` / `#737373` |
+| `accent` | `--unread`（blue-400） | `#60a5fa` |
+| `solid` / `solid_foreground` | `--primary` / `--primary-foreground` | `#e5e5e5` / `#171717` |
+| `working` / `blocked` / `done` | `--workspace-status-progress` / `--agent-question`（orange-500） / `--workspace-status-done` | `#d4a300` / `#f97316` / `#c7a594` |
+
+- 例外：`surface` 是衍生值 `#1f1f1f`（介於 sidebar 與 secondary，讓卡片與側欄分得出層次）；`idle` `#a1a1a1`、`unknown` `#737373` 是我選的。
+- 終端機 16 色（`ansi`）：Orca 的色盤在程式碼裡找不到，沿用 Herdr 內建 `atom-one-dark`，所以終端裡程式輸出的顏色不變。
+- 套用：`herdr-app do app.theme --name orca-dark`（寫在 `layouts/.state/main-decisions.json`，重啟後仍有效，不改版面檔）。
+- 還原：`herdr-app do app.theme --name graphite`（Herdr 內建預設）。
+- 已驗證：套用前後取樣截圖，側欄 `#171717`、終端機 `#0a0a0a`、選中列 `#404040`，與上表一致。
+
+## 安裝
+
+```sh
+sh install.sh            # 安裝 hook 腳本與 mod；不碰 ~/.claude/settings.json
+python3 -I decisions/hook/wire_hooks.py          # 預覽要加哪些 hook（不寫入）
+sh install.sh --hooks    # 接上 hook（先備份 settings.json，只新增，不動既有的 hook）
+sh install.sh --unhook   # 還原：只移除我們加的 hook
+```
+
+還原 mod：原版備份在 `~/.local/share/herdr-decisions/main.js.orig-20261204`。
+Herdr 介面改壞時，`ctrl-alt-shift-escape` 可以回到預設版面。
+
+## 狀態與已知限制
+
+- 已驗證：hook 腳本用模擬事件測試過（四種訊息形狀的解析、文字提問保留與標記 followup、選擇題／授權在工具完成後清除、
+  session 結束全清、同一句問題不重複記）；mod 通過 `herdr-app check`；新版卡片版面用截圖確認過。
+- 已用真實對話框驗證：選擇題「點選項」送出的內容正確；「直接回覆」改用方向鍵選 Other 後，文字開頭不再多出數字。
+- **尚未驗證**：待送出佇列從「回答」到「session 有空時送達」的完整流程（寫入、忙碌時保留、送達後移除卡片）；授權卡片的「允許／拒絕」（auto mode 下不易觸發）；複選題的「確認送出」與多題連問；
+  新版（每題獨立、文字提問保留）在真實 session 裡從提問到卡片出現的完整流程。
+- 只支援 Claude Code 的 hook。Codex 等其他 agent 要另外接。
+- `PostToolUse` 用來判斷「已回答」：若同一 session 有別的平行工具呼叫剛好完成，可能提早清掉尚未回答的授權請求。
+- 只在 Herdr 的 terminal 內記錄（需要 `HC_TERMINAL_ID`）；在 Herdr 外的 session 不會出現在面板。
+
+## 待辦
+
+- [ ] 接上 hook 並做端對端測試
+- [ ] 介面外觀改成接近 Orca（配色套用 Orca 官方主題）
+- [ ] 左右側欄開關等官方文件沒寫按鍵的 Orca 快捷鍵
+- [ ] Orca 有而 Herdr 沒有的功能：PR 狀態、用量

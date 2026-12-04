@@ -1,0 +1,7 @@
+.DS_Store
+*.bak
+*.bak-*
+*.orig*
+*.tmp
+*.png
+*.error

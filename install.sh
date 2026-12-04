@@ -1,0 +1,38 @@
+#!/bin/sh
+# 把專案內容安裝到實際位置。專案是原始碼，~/.config 和 ~/.local 底下只是副本。
+#   sh install.sh            安裝 hook 腳本與 decisions mod（不碰 settings.json）
+#   sh install.sh --hooks    再把 hook 接上 ~/.claude/settings.json（會先備份）
+#   sh install.sh --unhook   把我們接上的 hook 移除（還原）
+set -eu
+HERE=$(cd "$(dirname "$0")" && pwd)
+SHARE="$HOME/.local/share/herdr-decisions"
+MOD="$HOME/.config/herdr-app/mods/decisions"
+TS=$(date +%Y%m%d-%H%M%S)
+
+mkdir -p "$SHARE" "$HOME/.local/state/herdr-decisions/pending"
+install -m 755 "$HERE/decisions/hook/record.py" "$SHARE/record.py"
+install -m 755 "$HERE/decisions/hook/clear.sh" "$SHARE/clear.sh"
+
+if ! cmp -s "$HERE/decisions/mod/main.js" "$MOD/main.js"; then
+  [ -f "$MOD/main.js" ] && cp "$MOD/main.js" "$SHARE/main.js.bak-$TS"
+  install -m 644 "$HERE/decisions/mod/main.js" "$MOD/main.js"
+  echo "已更新 mod（舊版備份在 ${SHARE}/main.js.bak-${TS}）"
+else
+  echo "mod 已是最新"
+fi
+herdr-app check "$MOD"
+
+# 主題檔（只放進 themes/，不會自動套用；套用用：herdr-app do app.theme --name orca-dark）
+mkdir -p "$HOME/.config/herdr-app/themes"
+install -m 644 "$HERE/themes/orca-dark.json" "$HOME/.config/herdr-app/themes/orca-dark.json"
+
+case "${1:-}" in
+  --hooks)  python3 -I "$HERE/decisions/hook/wire_hooks.py" --apply ;;
+  --unhook) python3 -I "$HERE/decisions/hook/wire_hooks.py" --remove ;;
+  *)
+    if grep -q herdr-decisions "$HOME/.claude/settings.json" 2>/dev/null; then
+      echo "hook 已接上（要還原：sh install.sh --unhook）"
+    else
+      echo "hook 尚未接上。先預覽：python3 -I $HERE/decisions/hook/wire_hooks.py ；確認後：sh install.sh --hooks"
+    fi ;;
+esac
