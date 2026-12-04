@@ -7,6 +7,13 @@ import { agents, spaces, panes, focused, run, theme, layout, setShared, shared, 
 // 這個 mod 一直都顯示（頁籤內容被切走時不一定在執行），所以由它自己每 2 秒數一次題數。
 const TABS = [["sidebar-lists", "空間", "空"], ["decisions", "待決策", "決"], ["files", "Files", "檔"], ["changes", "Changes", "改"]];
 const PENDING = "$HOME/.local/state/herdr-decisions/pending";
+// 頂部工具列版面（版面有 `tools` 節點、沒有左側欄）：每個頁籤變成彈出面板，直接重用原本的 mod
+const PANELS = {
+  "sidebar-lists": { mod: "agents", width: 380, height: 460 },
+  decisions: { mod: "decisions", width: 420, height: 540 },
+  files: { mod: "files", width: 380, height: 540 },
+  changes: { mod: "changes", width: 400, height: 540 },
+};
 const HEAD_FULL = 36;   // 展開時頁籤列的高度
 const RAIL_PX = 44;    // 窄條的寬度（版面允許的最小值）
 const HEAD_RAIL = 104;  // 窄條時頁籤列的高度：三個按鈕一列一個（展開 / 搜尋 / 選單）
@@ -49,12 +56,18 @@ export default class SidebarTabs extends View {
     cx.spawn(async (cx) => {
       for (;;) {
         const c = String(await nextCommand());
-        const now = TABS.findIndex(([id]) => id === (find(layout(), "sidebar-stack")?.active ?? "sidebar-lists"));
+        const tnb = Boolean(find(layout(), "tools"));
+        const now = tnb ? (this.lastTab ?? 0) : TABS.findIndex(([id]) => id === (find(layout(), "sidebar-stack")?.active ?? "sidebar-lists"));
         let to = null;
         if (c === "next") to = TABS[(now + 1) % TABS.length][0];
         else if (c === "prev") to = TABS[(now + TABS.length - 1) % TABS.length][0];
         else if (c.startsWith("go:") && TABS.some(([id]) => id === c.slice(3))) to = c.slice(3);
         if (!to) continue;
+        if (tnb) {   // 沒有側欄：開對應的面板，next / prev 從上一次開的那個接著輪
+          this.lastTab = TABS.findIndex(([id]) => id === to);
+          openOverlay({ kind: "dialog", ...PANELS[to] });
+          continue;
+        }
         if (narrow()) expandThen(to);   // 窄條放不下內容：先展開再切
         else run("layout.select", { stack: "sidebar-stack", child: to });
         cx.notify();
@@ -166,6 +179,31 @@ export default class SidebarTabs extends View {
     });
   }
 
+  // 頂部工具列版面的工具區（版面的 `tools` 節點，和分頁列各佔一半）：搜尋、Agents▾、待決策▾（題數）、Files▾、Changes▾（有異動的點）、≡、＋（新增 tab）。
+  // 每個「▾」在滑鼠旁彈出面板，點外面收回；快捷鍵（keys.json 的 sidebar-tabs.go / next / prev）開同樣的面板。
+  tools(t, list, dot) {
+    const blocked = list.filter((a) => a.status === "blocked").length;
+    const done = list.filter((a) => a.status === "done").length;
+    const open = (id) => () => openOverlay({ kind: "popup", ...PANELS[id] });
+    const pill = (text, color) => div().px(5).h(15).rounded(8).bg(color).text_color(t.accent_foreground).text_size(10.5).font_semibold().flex_none().child(text);
+    const btn = (id, label, action, ...extra) => h_flex().id(id).h(28).px(10).gap(6).items_center().flex_none().rounded(7)
+      .text_size(12).text_color(t.muted).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground))
+      .on_click(action).child(label).children(extra.filter(Boolean)).child(div().text_size(9).text_color(t.dim).child("▾"));
+    const icon = (id, child, tip, action) => div().id(id).w(30).h(28).flex_none().flex().items_center().justify_center().rounded(7).tooltip(tip)
+      .cursor_pointer().hover((s) => s.bg(t.hover)).on_click(action).child(child);
+    return h_flex().size_full().bg(t.chrome).px(10).gap(2).items_center().justify_end()
+      .child(icon("tt-search", svg("mods/workspace-chrome/search.svg").size(15).text_color(t.muted), "搜尋", () => run("mod.open", { name: "picker" })))
+      .child(btn("tt-agents", "Agents", open("sidebar-lists"),
+        list.length ? div().text_size(11).text_color(t.dim).flex_none().child(String(list.length)) : null,
+        blocked ? pill("●", t.blocked) : done ? pill("●", t.done) : null))
+      .child(btn("tt-decisions", "待決策", open("decisions"), this.count > 0 ? pill(String(this.count), t.blocked) : null))
+      .child(btn("tt-files", "Files", open("files")))
+      .child(btn("tt-changes", "Changes", open("changes"), this.changed ? dot(t.accent) : null))
+      .child(icon("tt-menu", div().text_size(15).text_color(t.foreground).child("≡"), "選單",
+        () => openOverlay({ mod: "sidebar-menu", kind: "popup", width: 190, props: { tnb: true } })))
+      .child(icon("tt-new", div().text_size(16).text_color(t.muted).child("+"), "新增 tab", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 })));
+  }
+
   render() {
     const t = theme();
     const active = find(layout(), "sidebar-stack")?.active ?? "sidebar-lists";
@@ -178,6 +216,7 @@ export default class SidebarTabs extends View {
       changes: this.changed ? t.accent : null,
     };
     const dot = (color) => div().size(7).rounded(4).flex_none().bg(color);
+    if (find(layout(), "tools")) return this.tools(t, list, dot);   // 頂部工具列版面（沒有左側欄）
 
     const ai = Math.max(0, TABS.findIndex(([id]) => id === active));
     const full = () => h_flex().size_full().px(8).items_center().bg(t.chrome)

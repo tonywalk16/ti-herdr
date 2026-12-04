@@ -40,7 +40,7 @@
               "id": "tools",
               "type": "block",
               "content": {
-                "mod": "topbar-tools"
+                "mod": "sidebar-tabs"
               },
               "size": {
                 "weight": 1

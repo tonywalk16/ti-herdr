@@ -67,12 +67,6 @@ install -m 644 "$HERE/browser/helper/cdp.mjs" "$SHARE/browser/cdp.mjs"
 install -m 755 "$HERE/browser/helper/start.sh" "$SHARE/browser/start.sh"
 herdr-app check "$BTAB"
 
-# 頂部工具列版面右半的工具區（搜尋、Agents▾、待決策▾、Files▾、Changes▾、≡）
-TOOLS="$HOME/.config/herdr-app/mods/topbar-tools"
-mkdir -p "$TOOLS"
-install -m 644 "$HERE/topbar/tools/main.js" "$TOOLS/main.js"
-install -m 644 "$HERE/topbar/tools/mod.json" "$TOOLS/mod.json"
-
 # 頂部 space 列版版面：新增的檔案（不動現有版面），用 ctrl-shift-l 或指令面板切換；已經有就先備份
 TOPL="$HOME/.config/herdr-app/layouts/main-decisions-top.json"
 [ -f "$TOPL" ] && ! cmp -s "$TOPL" "$HERE/layouts/main-decisions-top.json" && cp "$TOPL" "$SHARE/layout-main-decisions-top.json.bak-$TS"
