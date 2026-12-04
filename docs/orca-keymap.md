@@ -47,8 +47,21 @@ Cmd-, 設定、Cmd-F 搜尋、Cmd-C/V/A、Cmd-= / - / 0 縮放、Cmd-Shift-Enter
 ## 還沒驗證
 
 - 這些按鍵只確認了 `keys.json` 無錯誤，**沒有實際按過**。
-- `layout.select` 在右側欄被隱藏時是否會自動展開，未確認。
 - Orca 的 Cmd-Alt-[ ]（同類型）與 Cmd-Shift-[ ]（全部類型）在 Herdr 是同一個動作，因為 Herdr 沒有 tab 類型的區分。
+
+## 側欄頁籤的鍵（之後加的，使用者已實際按過）
+
+右側欄已移除，Files／Changes／待決策搬到左側欄頁籤（`sidebar-stack`）。
+
+| 鍵 | 動作 |
+|---|---|
+| `cmd-shift-e` | Files（Orca 的 Explorer；原本指向已移除的 `panel-body`，已改指側欄頁籤） |
+| `cmd-shift-g` | Changes（Orca 的 Source Control，同上） |
+| `ctrl-alt-]` / `ctrl-alt-[` | 下一個／上一個頁籤（`sidebar-tabs.next` / `.prev`，到頭繞回） |
+| `ctrl-alt-1…4` | 空間／待決策／Files／Changes（`sidebar-tabs.go:<id>`） |
+| `ctrl-alt-←/→` | 同上下一個／上一個，但使用者按了沒反應（原因未知），實際請用 `[` `]` |
+
+窄條（側欄小於 160px）時切頁籤會先展開側欄。`cmd-l`（`layout.toggle:panel`）仍指向已移除的面板，沒作用。
 
 ## 還原
 

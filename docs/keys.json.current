@@ -77,17 +77,25 @@
     "cmd-shift-e": {
       "command": "layout.select",
       "args": {
-        "stack": "panel-body",
+        "stack": "sidebar-stack",
         "child": "files"
       }
     },
     "cmd-shift-g": {
       "command": "layout.select",
       "args": {
-        "stack": "panel-body",
+        "stack": "sidebar-stack",
         "child": "changes"
       }
-    }
+    },
+    "ctrl-alt-right": "sidebar-tabs.next",
+    "ctrl-alt-left": "sidebar-tabs.prev",
+    "ctrl-alt-1": "sidebar-tabs.go:sidebar-lists",
+    "ctrl-alt-2": "sidebar-tabs.go:decisions",
+    "ctrl-alt-3": "sidebar-tabs.go:files",
+    "ctrl-alt-4": "sidebar-tabs.go:changes",
+    "ctrl-alt-]": "sidebar-tabs.next",
+    "ctrl-alt-[": "sidebar-tabs.prev"
   },
   "terminal": {
     "cmd-f": "terminal.search",
