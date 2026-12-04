@@ -85,6 +85,14 @@ agent 提問 ──hook──> ~/.local/state/herdr-decisions/pending/<session>.
 - `sidebar/mod/`（`sidebar-tabs`）：頁籤列。自己畫，因為內建頁籤列放不了「還有幾題等你回答」，而待決策不能被忘記：
   「待決策」旁會顯示橘色題數徽章（它每 2 秒自己數一次，不依賴頁籤內容是否正在執行）。它啟動時也會把共用設定
   `workspace.panels` 設成空，隱藏上方分頁列右邊舊的 Files／Changes 按鈕（它們指向已不存在的右側面板）。
+- 頁籤上的提示（切到別的頁籤時才看得出來）：
+  | 頁籤 | 提示 | 判斷 |
+  |---|---|---|
+  | 待決策 | 橘色數字 | 未回答的題數（只算 terminal 還在的） |
+  | Changes | 藍點（Orca 的「未讀」色） | 目前聚焦資料夾的 git 狀態和你上次在 Changes 頁籤看到的不同；切進去就當作已讀。每 4 秒唯讀查一次，不更新 index、不留鎖 |
+  | 空間 | 橘點／淡色點 | 有 agent 在等你（`blocked`）／剛完成（`done`） |
+  | Files | 無 | 檔案樹隨時在變，沒有「有異動」的意義 |
+  限制：聚焦的資料夾不是 git repo（或在別台機器上）時，Changes 不會有點。
 - 安裝：`sh install.sh --layout`（會先備份現有版面到 `~/.local/share/herdr-decisions/`）。不加 `--layout` 不會動版面。
 - 還原：備份檔 `layout-main-decisions.json.bak-<時間>`；或 `ctrl-alt-shift-escape` 回到預設版面。
 - 注意：官方文件寫 stack 的 `header` 可以是字串 `"tabs"`，實際解析器要的是結構（`{"content": ...}`），文件與實作不一致。
