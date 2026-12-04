@@ -13,12 +13,12 @@
 
 ## 目前狀態
 - 以上全部已實作、已提交；最新提交見 `git log`。
-- 已由使用者實際驗證：窄條 hover 提示、新增空間（批量）、右鍵複製 session 名稱。
+- 已由使用者實際驗證：窄條 hover 提示、新增空間（批量）、右鍵複製 session 名稱、側欄頁籤快捷鍵。
 - 做法重點與限制都寫在 `README.md`；內建 mod 的補丁在 `patches/rail.py`（Herdr 更新後可能被蓋掉，重跑 `python3 -I patches/rail.py`）。
 
 ## 還沒驗證／已知問題（接手可以先做這些）
-- **側欄頁籤快捷鍵**：`ctrl-alt-←/→` 使用者按了沒反應（原因未知；指令 `herdr-app do sidebar-tabs.next` 測過是通的，所以問題在按鍵到不了 Herdr）。
-  已另加 `ctrl-alt-]` / `ctrl-alt-[`，`ctrl-alt-1…4`、`cmd-shift-e`、`cmd-shift-g` 尚未回報結果。可以請使用者逐一試，找出哪些鍵有效。
+- **側欄頁籤快捷鍵**：已驗證可用：`ctrl-alt-]` / `ctrl-alt-[`（左右循環）、`ctrl-alt-1…4`、`cmd-shift-e`、`cmd-shift-g`。
+  `ctrl-alt-←/→` 按了沒反應（原因未知，指令 `herdr-app do sidebar-tabs.next` 是通的，推測按鍵被系統攔走）；綁定還留著，要清掉可從 `keys.json` 刪。
 - hover 暫時展開：行為與「勾選有沒有記住」未驗證。
 - `≡` 選單從窄條實際點開（高度 280）、展開時頂端列 `≡` 的點擊。
 - 待決策：權限卡片（允許／拒絕）、多選題／多題一起問、重新載入後草稿還原、session 忙碌時「排隊保留」路徑、`（同 Q-xxxx）` 經真實 hook 的情況（只模擬過）。
