@@ -22,15 +22,18 @@
           "window_drag": true
         },
         {
+          "id": "sidebar-head",
+          "type": "block",
+          "content": {
+            "mod": "sidebar-tabs"
+          },
+          "size": {
+            "px": 36
+          }
+        },
+        {
           "id": "sidebar-stack",
           "type": "stack",
-          "header": {
-            "content": {
-              "mod": "sidebar-tabs"
-            },
-            "height": 36,
-            "position": "top"
-          },
           "active": "sidebar-lists",
           "children": [
             {

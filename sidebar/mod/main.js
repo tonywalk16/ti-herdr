@@ -1,5 +1,5 @@
-import { View, div } from "gpui-kit";
-import { h_flex, ScrollHandle } from "gpui-base";
+import { View, div, svg } from "gpui-kit";
+import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { agents, spaces, panes, focused, run, theme, layout, setShared, shared, checking, exec, openOverlay, settings } from "herdr";
 
 // 左側欄的頁籤列：空間 / 待決策 / Files / Changes。
@@ -7,6 +7,9 @@ import { agents, spaces, panes, focused, run, theme, layout, setShared, shared, 
 // 這個 mod 一直都顯示（頁籤內容被切走時不一定在執行），所以由它自己每 2 秒數一次題數。
 const TABS = [["sidebar-lists", "空間", "空"], ["decisions", "待決策", "決"], ["files", "Files", "檔"], ["changes", "Changes", "改"]];
 const PENDING = "$HOME/.local/state/herdr-decisions/pending";
+const HEAD_FULL = 36;   // 展開時頁籤列的高度
+const HEAD_RAIL = 104;  // 窄條時頁籤列的高度：三個按鈕一列一個（展開 / 搜尋 / 選單）
+const MENU_HEIGHT = 10 + (4 + 3 + 1) * 31 + 22;   // 選單的高度，要和 sidebar/menu 的列數一致（4 個頁籤、3 個動作、1 個勾選、2 條分隔線）
 
 // 目前聚焦的資料夾（和 Changes 頁籤用同一套判斷）；在別台機器上的就不看
 function location() {
@@ -83,9 +86,21 @@ export default class SidebarTabs extends View {
     });
   }
 
+  // 窄條時：頁籤列加高（按鈕一列一個），底下的設定 / 新增機器列藏起來（收進選單）；展開時還原。
+  // 這兩個節點的大小與顯示是版面的點擊狀態，由這裡依側欄寬度維持。
+  fit() {
+    const root = layout(), n = narrow(), now = Date.now();
+    if (now - (this.fitAt ?? 0) < 800) return;
+    const head = find(root, "sidebar-head")?.size?.px, foot = find(root, "sidebar-footer");
+    const want = n ? HEAD_RAIL : HEAD_FULL;
+    if (head !== undefined && Math.abs(head - want) > 0.5) { this.fitAt = now; run("layout.resize", { id: "sidebar-head", px: want }); }
+    if (foot && Boolean(foot.hidden) !== n) { this.fitAt = now; run(n ? "layout.hide" : "layout.show", { id: "sidebar-footer" }); }
+  }
+
   // hover 暫時展開：滑鼠在窄條範圍停留 250ms 就展開，離開側欄範圍 350ms 就收回去。
   // 側欄是版面的一欄（不是浮在上面），展開時中間的 terminal 會被推窄、重新排版一次。
   tickPeek() {
+    this.fit();
     const on = shared("sidebar.hoverPeek") === true;
     if (on !== this.peekSaved) { this.peekSaved = on; try { localStorage.setItem("hoverPeek", on ? "1" : "0"); } catch (_e) {} }
     const peek = shared("sidebar.peek");
@@ -158,22 +173,25 @@ export default class SidebarTabs extends View {
             div().px(5).h(15).rounded(8).bg(t.blocked).text_color(t.accent_foreground).text_size(10.5).font_semibold().child(String(this.count))));
       })));
 
-    // 窄條（側欄收起來，實際只有 44～76px）：四個頁籤排不下，放兩個小按鈕：
-    //   ≡  跳出選單，選要看哪一個頁籤（旁邊帶提示；選了會自動展開側欄再切過去）
-    //   »  把側欄展開回原本的寬度（停在目前的頁籤）
+    // 窄條（側欄收起來，實際只有 44～76px）：按鈕一列一個，滑鼠移上去有標題：
+    //   展開  把側欄展開回原本的寬度（停在目前的頁籤）
+    //   搜尋  開啟跳轉面板
+    //   ≡     選單：選要看哪一個頁籤（旁邊帶提示；選了會自動展開）、搜尋 / 設定 / 新增機器、勾選「移上去時暫時展開」
     // ≡ 右上角的點代表選單裡有事要看（待決策 > Changes > 空間）。
     const compact = () => {
       const pick = ["decisions", "changes", "sidebar-lists"].find((id) => mark[id]) ?? null;
-      const btn = (id, glyph, color, action, withDot, tip) => div().id(id).relative().w(19).h(26).flex_none().rounded(5).text_size(13).tooltip(tip)
-        .bg(t.raised).text_color(color).hover((s) => s.bg(t.hover)).on_click(action)
-        .child(h_flex().size_full().items_center().justify_center().font_semibold().child(glyph))
-        .when(withDot, (el) => el.child(div().absolute().top(2).right(2).size(6).rounded(3).bg(mark[pick])));
-      return h_flex().size_full().px(2).gap(2).items_center().justify_center().bg(t.chrome)
-        .child(btn("sc-menu", "≡", t.foreground, () => openOverlay({
-          mod: "sidebar-menu", kind: "popup", width: 190, height: 10 + TABS.length * 31,
-          props: { marks: { "sidebar-lists": list.some((a) => a.status === "blocked") ? "blocked" : list.some((a) => a.status === "done") ? "done" : null, decisions: this.count, changes: this.changed } },
-        }), Boolean(pick), "選單：切換 空間 / 待決策 / Files / Changes"))
-        .child(btn("sc-expand", "»", t.muted, () => { this.hold = Date.now() + 4000; expandThen(active); }, false, "展開側欄"));
+      const openMenu = () => openOverlay({
+        mod: "sidebar-menu", kind: "popup", width: 190, height: MENU_HEIGHT,
+        props: { marks: { "sidebar-lists": list.some((a) => a.status === "blocked") ? "blocked" : list.some((a) => a.status === "done") ? "done" : null, decisions: this.count, changes: this.changed } },
+      });
+      const btn = (id, icon, tip, action, withDot) => div().id(id).relative().w(30).h(28).flex_none().rounded(6).tooltip(tip)
+        .hover((s) => s.bg(t.hover)).on_click(action)
+        .child(h_flex().size_full().items_center().justify_center().child(icon))
+        .when(withDot, (el) => el.child(div().absolute().top(3).right(3).size(6).rounded(3).bg(mark[pick])));
+      return v_flex().size_full().items_center().gap(4).py(4).bg(t.chrome)
+        .child(btn("sc-expand", svg("mods/workspace-chrome/sidebar.svg").size(15).text_color(t.muted), "展開側欄", () => { this.hold = Date.now() + 4000; expandThen(active); }, false))
+        .child(btn("sc-search", svg("mods/workspace-chrome/search.svg").size(15).text_color(t.muted), "搜尋", () => run("mod.open", { name: "picker" }), false))
+        .child(btn("sc-menu", div().text_size(15).text_color(t.foreground).child("≡"), "選單", openMenu, Boolean(pick)));
     };
 
     if (checking()) { compact(); return full(); }   // 檢查模式：兩種畫法都跑一遍，確認用到的方法都存在

@@ -6,6 +6,11 @@ import { theme, run, props, closeOverlay, setShared, shared } from "herdr";
 // 選了之後會把側欄展開回原本的寬度再切過去：窄條只有 44px，待決策／檔案樹在裡面看不了。
 // 由 sidebar-tabs 開啟，props: { marks: { "sidebar-lists": "blocked"|"done"|null, decisions: 題數, changes: true|false } }
 const ITEMS = [["sidebar-lists", "空間"], ["decisions", "待決策"], ["files", "Files"], ["changes", "Changes"]];
+const ACTIONS = [
+  ["search", "搜尋", "mod.open", { name: "picker" }],
+  ["settings", "設定", "app.settings", undefined],
+  ["machine", "新增機器…", "mod.open", { name: "machine-add" }],
+];
 
 export default class SidebarMenu extends View {
   init(_props, cx) {
@@ -34,7 +39,7 @@ export default class SidebarMenu extends View {
       return null;
     };
     const peekOn = shared("sidebar.hoverPeek") === true;
-    return v_flex().w_full().h(10 + ITEMS.length * 31 + 11 + 31).bg(t.popover).p(5).text_size(12.8)
+    return v_flex().w_full().h(10 + ITEMS.length * 31 + 11 + ACTIONS.length * 31 + 11 + 31).bg(t.popover).p(5).text_size(12.8)
       .id("sidebar-menu").track_focus(this.handle)
       .on_key_down((e) => {
         if (e.modifiers.control || e.modifiers.platform || e.modifiers.alt) return;
@@ -49,6 +54,12 @@ export default class SidebarMenu extends View {
           .when(Boolean(h), (el) => el.child(h))
           .child(div().text_size(11).text_color(t.dim).child(String(i + 1)));
       }))
+      // 窄條時底下的搜尋 / 設定 / 新增機器都收進這裡
+      .child(div().h(1).mx(4).my(5).bg(t.border))
+      .children(ACTIONS.map(([id, label, command, args]) => h_flex().id(`sa-${id}`).h(31).px(9).gap(10).rounded(7).items_center().flex_none()
+        .text_color(t.foreground).hover((s) => s.bg(t.selected))
+        .on_click(() => { closeOverlay(props().overlay); run(command, args); })
+        .child(div().flex_1().child(label))))
       // 勾選：窄條時滑鼠移上去就暫時展開側欄，移開就收回（不是永久展開）
       .child(div().h(1).mx(4).my(5).bg(t.border))
       .child(h_flex().id("sm-peek").h(31).px(9).gap(10).rounded(7).items_center().flex_none()
