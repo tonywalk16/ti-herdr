@@ -7,7 +7,7 @@
 1. Herdr.app 行為／外觀像 Orca（鍵位、深色主題）— 已完成。
 2. 「待決策」收件匣：任何 Claude Code session 沒被回答的問題都留著，直到明確解決；卡片清楚、有建議選項按鈕、可直接回覆；
    回覆不受 session 忙碌影響，會排隊並帶識別碼；相似題由提問的 agent 用 `（同 Q-xxxx）` / `Q-xxxx 已解決` 自己整併。
-3. 左側欄頁籤（空間／待決策／Files／Changes）、窄條模式、hover 暫時展開、`≡` 選單。
+3. 左側欄頁籤（空間／待決策／Files／Changes）、窄條模式、hover 暫時展開、`≡` 選單。空間列表依「repo 的上一層資料夾」分組（折疊、右鍵改別名、拖曳排序，`rail.py` 補丁，`ALPHA` 可關）；畫面與分組已實測，標題的點擊（折疊、拖曳、改別名）尚未人工點過。
 4. Spaces 的 `＋` 開「新增空間」視窗（推薦資料夾、批量勾選）。
 5. 終端機右鍵選單可複製 Claude Code session 名稱／ID。
 6. 瀏覽器入口（見 README「browser」）：一個入口自動分流——本機（localhost 等）開內嵌 tab（headless Chrome 截圖串流，mod 與 helper 之間用持續的 TCP 連線），其他網址用使用者平常的 Chrome；不是網址就 Google 搜尋。`＋`、`≡` 選單與指令面板都有入口。使用者評估過內嵌 tab 的使用水準不夠好（延遲、輸入法、登入），所以只留給 localhost 與文件。並排功能做了但預設關閉（使用者覺得並排後畫面太小）：`DOCK.side` 在 `browser/main.js` 與 `link.js`，預設 `none`，改 `right`／`left` 即啟用，實作 `browser/open-chrome.sh`，已實測。
@@ -25,7 +25,7 @@
 - `space-add` 的 `herdr-app check` 會出現 WARN（reload 後有背景工作被擱置，要在 `init()` 重新註冊）；不是錯誤，狀態無異常，尚未處理。
 - 瀏覽器 tab 尚未做：中文輸入法、複製貼上、檔案下載／上傳、每個 tab 獨立的 profile。Google 登入會被擋（headless），見 README。
 - 「把真的 Chrome 視窗嵌進 pane」做不到（Herdr mod 沒有原生視窗嵌入，macOS 也不允許把別的程式視窗塞進來）；只可能做成一個「跟著 pane 位置移動的浮動視窗」，需要輔助使用權限、脆弱，沒做。
-- 改了但還沒提交的東西很多（待決策收斂與建議標記、browser 外開與 tab、`＋`／`≡` 入口、`rail.py`），提交前先看 `git status`；`decisions/mod/gpui-kit.d.ts` 與 `jsconfig.json` 是 Herdr 自己產生的，不要提交。
+- 目前功能都已提交並推送；`git status` 裡的 `decisions/mod/gpui-kit.d.ts` 與 `jsconfig.json` 是 Herdr 自己產生的，不要提交。
 
 ## 規則與坑
 - 使用者要求：對話一律用繁體中文（程式碼、指令、路徑不翻）；沒被要求的修改／刪除先問；不外洩敏感資訊；明顯的後續要主動做。

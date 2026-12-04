@@ -6,6 +6,7 @@
 
 改的內容：
   spaces/main.js  窄條裡的空間格子（只顯示編號）加滑鼠提示：空間名稱
+                  空間依 repo 的上一層資料夾分組：組標題可折疊、右鍵改別名、拖曳排序；組內按字母排（檔案裡 ALPHA 可關）
   workspace-chrome/main.js  展開時最上面那一列（Herdr、搜尋、收合）加一個 ≡，開啟和窄條一樣的選單
   agents/main.js  窄條裡的 agent 格子加滑鼠提示：「空間 · 標題」，和展開時那一列的文字一致
                   拿掉窄條最下面的 »（展開鈕改放在最上面，見 sidebar/mod）
@@ -41,7 +42,7 @@ def p_spaces(t):
         if t.count(o2) != 1:
             raise ValueError("spaces：找不到 ＋ 按鈕")
         t = t.replace(o2, n2)
-    return t
+    return p_repo_groups(t)
 
 
 def p_agents(t):
@@ -101,6 +102,216 @@ def p_new_menu(t):
 
 
 PATCHES["new-menu"] = p_new_menu
+
+
+def p_repo_groups(t):
+    """spaces：空間依「repo 的上一層資料夾」分組，組有標題（可折疊、右鍵改別名、拖曳排序）；組內按字母排。"""
+    if "// repo-groups" in t:
+        return t
+
+    def sub(old, new, what):
+        nonlocal t
+        if t.count(old) != 1:
+            raise ValueError(f"spaces：找不到 {what}")
+        t = t.replace(old, new)
+
+    sub('import { v_flex, h_flex, ScrollHandle } from "gpui-base";',
+        'import { v_flex, h_flex, ScrollHandle, InputState, Input } from "gpui-base";', "gpui-base import")
+    sub("const RAIL_CELL = 32;\n",
+        "const RAIL_CELL = 32;\n// repo-groups: true: units inside a group go in alphabetical order (a drag of a space is put back); false: keep their order.\nconst ALPHA = true;\n",
+        "RAIL_CELL")
+    init_old = '    try { this.folded = new Set(JSON.parse(localStorage.getItem("machines.folded") ?? "[]")); } catch { this.folded = new Set(); }\n'
+    init_new = init_old + """    // repo-groups state: the groups last drawn, a header being dragged or renamed, folded groups
+    this.groups = new Map();
+    this.groupList = [];
+    this.pressedGroup = null;
+    this.overGroup = null;
+    this.editing = null;
+    this.editHandle = cx.focus_handle();
+    try { this.groupFolded = new Set(JSON.parse(localStorage.getItem("groups.folded") ?? "[]")); } catch { this.groupFolded = new Set(); }
+"""
+    sub(init_old, init_new, "machines.folded")
+
+    # ordered(): units under groups
+    start = "    const out = [];\n    const placed = new Set();"
+    end = '      kids.forEach((k, n) => out.push({ ...k, tree: n === kids.length - 1 ? "└─" : "├─" }));\n    }\n'
+    new = """    // repo-groups: a unit (a repo with its worktrees, or a space outside git) goes under a group named after the
+    // folder above the repo; a folder holding fewer than two units goes under "其他", last. Groups follow the
+    // saved order (a drag), else alphabetical; units and a repo's spaces alphabetical inside a group.
+    const dirname = (p) => p.replace(/\\/+$/, "").split("/").slice(0, -1).join("/") || "/";
+    const topOf = (g) => {
+      const c = JSON.parse(g.repo)[1];
+      return c.endsWith("/.git") ? c.slice(0, -5) : base(c) === ".bare" ? dirname(c) : c;
+    };
+    const byName = (a, b) => String(a).localeCompare(String(b), undefined, { sensitivity: "base", numeric: true });
+    const units = [];
+    const seen = new Set();
+    for (const r of list) {
+      if (nested(r)) continue;
+      if (r.g && seen.has(r.g.repo)) continue;
+      if (r.g) seen.add(r.g.repo);
+      units.push({
+        machine: r.w.machine ?? null,
+        parent: dirname(r.g ? topOf(r.g) : place(r.w, ps)),
+        key: r.g ? r.g.name : r.w.name,
+        mates: r.g ? list.filter((k) => !nested(k) && k.g?.repo === r.g.repo) : [r],
+        kids: r.g ? list.filter((k) => nested(k) && k.g.repo === r.g.repo) : [],
+      });
+    }
+    const cfg = this.groupCfg();
+    const count = {};
+    for (const u of units) {
+      u.pk = JSON.stringify([u.machine, u.parent]);
+      count[u.pk] = (count[u.pk] ?? 0) + 1;
+    }
+    this.groups = new Map();
+    for (const u of units) {
+      const other = count[u.pk] < 2;
+      u.grp = other ? JSON.stringify([u.machine, ""]) : u.pk;
+      if (!this.groups.has(u.grp)) {
+        this.groups.set(u.grp, {
+          machine: u.machine, other, path: other ? "" : u.parent, count: 0,
+          name: cfg.alias[u.grp] || (other ? "其他" : base(u.parent) || "/"),
+        });
+      }
+      this.groups.get(u.grp).count += u.mates.length + u.kids.length;
+    }
+    const rank = (u) => { const i = cfg.order.indexOf(u.grp); return i < 0 ? 1e9 : i; };
+    units.sort((a, b) => {
+      const ga = this.groups.get(a.grp), gb = this.groups.get(b.grp);
+      if (a.grp !== b.grp) return byName(a.machine ?? "", b.machine ?? "") || (ga.other - gb.other) || (rank(a) - rank(b)) || byName(ga.name, gb.name) || byName(a.grp, b.grp);
+      return ALPHA ? byName(a.key, b.key) : 0;
+    });
+    this.groupList = [...new Set(units.map((u) => u.grp))].filter((k) => !this.groups.get(k).other);
+    for (const u of units) {
+      if (ALPHA) {
+        u.mates.sort((a, b) => byName(a.w.name, b.w.name));
+        u.kids.sort((a, b) => byName(a.w.name, b.w.name));
+      }
+      u.mates.forEach((k) => out.push({ ...k, tree: null, grp: u.grp }));
+      u.kids.forEach((k, n) => out.push({ ...k, tree: n === u.kids.length - 1 ? "└─" : "├─", grp: u.grp }));
+    }
+"""
+    # `const out = [];` 在被切掉的區段開頭，new 要自己宣告
+    new = "    const out = [];\n" + new
+    t = cut(t, start, end, new.rstrip("\n") + "\n")
+
+    # grouped(): both paths use groupItems
+    sub("      this.activeAt = rows.findIndex(r => r.w.active);\n      return rows.map(draw);",
+        "      const rg = this.groupItems(rows, t, collapsed, draw);\n      this.activeAt = rg.active;\n      return rg.items;", "grouped 單機路徑")
+    sub("      const items = [cell(head), ...guidance, ...(folded ? [] : mine.length ? mine.map(draw) : [loading(m) ? loadingRow(m) : cell(empty)])];\n      const first = folded ? -1 : mine.findIndex(r => r.w.active);",
+        "      const rg = this.groupItems(mine, t, collapsed, draw);\n      const items = [cell(head), ...guidance, ...(folded ? [] : mine.length ? rg.items : [loading(m) ? loadingRow(m) : cell(empty)])];\n      const first = folded ? -1 : rg.active;",
+        "grouped 多機路徑")
+    sub('.on_mouse_up("left", (_e, cx) => { this.pressed = null; cx.notify(); })',
+        '.on_mouse_up("left", (_e, cx) => { this.pressed = null; this.pressedGroup = null; this.overGroup = null; cx.notify(); })',
+        "清單 mouse_up")
+
+    methods = """  // repo-groups: names, order and folding of the groups. Aliases and the order live in shared("space.groups").
+  groupCfg() {
+    const c = shared("space.groups") ?? {};
+    return { alias: { ...(c.alias ?? {}) }, order: [...(c.order ?? [])] };
+  }
+
+  // Drop `from` in front of group `to` ("其他" as the target: at the end), among its machine's groups.
+  moveGroup(from, to) {
+    const cfg = this.groupCfg();
+    const machine = this.groups.get(from)?.machine ?? null;
+    const list = this.groupList.filter((k) => k !== from && (this.groups.get(k)?.machine ?? null) === machine);
+    const at = this.groups.get(to)?.other ? list.length : list.indexOf(to);
+    list.splice(at < 0 ? list.length : at, 0, from);
+    const mine = new Set(list);
+    cfg.order = [...list, ...cfg.order.filter((k) => !mine.has(k))];
+    setShared("space.groups", cfg);
+  }
+
+  startEdit(k, cx) {
+    const info = this.groups.get(k);
+    if (!info) return;
+    this.editing = k;
+    this.editAt = Date.now();
+    this.editInput = InputState.new({ value: info.name });
+    this.editInput.set_selected_range({ start: 0, end: info.name.length });
+    this.editInput.on("submit", (_e, cx) => this.finishEdit(true, cx));
+    this.editInput.on("blur", (_e, cx) => { if (Date.now() - this.editAt > 400) this.finishEdit(false, cx); });
+    this.editInput.focus();
+    cx.timer.after(300, () => this.editInput?.focus());
+    cx.notify();
+  }
+
+  // Enter keeps the text as the group's alias (empty, or the folder's own name, removes the alias); Esc or leaving drops it.
+  finishEdit(save, cx) {
+    const k = this.editing;
+    if (k === null) return;
+    const text = save ? this.editInput.value().trim() : null;
+    const info = this.groups.get(k);
+    this.editing = null;
+    this.editInput = null;
+    if (text !== null) {
+      const cfg = this.groupCfg();
+      if (!text || text === (info?.other ? "其他" : base(info?.path ?? "") || "/")) delete cfg.alias[k];
+      else cfg.alias[k] = text;
+      setShared("space.groups", cfg);
+    }
+    cx.notify();
+  }
+
+  // A header above each group: click folds, drag moves the group (it lands in front of the one it is dropped on),
+  // right-click renames it. A folded group still shows its active space; the header keeps a dot while one needs you.
+  groupItems(rows, t, collapsed, draw) {
+    const items = [];
+    let active = -1, last = null, n = 0;
+    for (const r of rows) {
+      const k = r.grp ?? null;
+      const info = k ? this.groups.get(k) : null;
+      if (info && !collapsed && k !== last) {
+        const mates = rows.filter((x) => x.grp === k);
+        const folded = this.groupFolded.has(k);
+        const alert = mates.some((x) => x.w.status === "blocked") ? "blocked" : mates.some((x) => x.w.status === "done") ? "done" : null;
+        const editing = this.editing === k;
+        const dragging = this.pressedGroup !== null;
+        items.push(h_flex().id(`grp-${n++}`).relative().h(26).flex_none().px(8).gap(6).items_center().rounded(6).text_size(11).text_color(t.dim)
+          .track_focus(this.editHandle)
+          .on_key_down((e, cx) => { if (this.editing !== null && e.key === "escape") { this.finishEdit(false, cx); cx.stop_propagation(); } })
+          .when(!editing, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).tooltip(info.other ? "點一下折疊，右鍵改別名（固定排最後）" : "點一下折疊，拖曳移動，右鍵改別名"))
+          .when(dragging && this.pressedGroup === k && this.overGroup !== k, (el) => el.opacity(0.5))
+          .when(dragging && this.overGroup === k && this.pressedGroup !== k, (el) => el.child(div().absolute().left(0).right(0).top(0).h(2).bg(t.accent)))
+          .on_mouse_down("left", () => { if (!editing && !info.other) { this.pressedGroup = k; this.overGroup = k; } })
+          .on_mouse_move((_e, cx) => {
+            if (this.pressedGroup === null) return;
+            const src = this.groups.get(this.pressedGroup);
+            const over = src && src.machine === info.machine ? k : null;
+            if (this.overGroup !== over) { this.overGroup = over; cx.notify(); }
+          })
+          .on_mouse_up("left", (_e, cx) => {
+            const from = this.pressedGroup, over = this.overGroup;
+            this.pressedGroup = null;
+            this.overGroup = null;
+            if (editing) return;
+            if (from === k || (from === null && info.other)) {
+              folded ? this.groupFolded.delete(k) : this.groupFolded.add(k);
+              localStorage.setItem("groups.folded", JSON.stringify([...this.groupFolded]));
+            } else if (from !== null && over === k) this.moveGroup(from, k);
+            cx.notify();
+          })
+          .on_mouse_down("right", (_e, cx) => this.startEdit(k, cx))
+          .child(svg(`mods/workspace-chrome/chevron-${folded ? "right" : "down"}.svg`).size(11).flex_none())
+          .child(editing
+            ? Input.new(this.editInput).flex_1().min_w(0).h(22).px(6).rounded(5).border_1().border_color(t.accent).bg(t.background).text_size(11.5).text_color(t.foreground)
+            : div().flex_1().min_w(0).truncate().child(info.name))
+          .when(!editing && Boolean(alert), (el) => el.child(div().flex_none().text_color(tone(t, alert)).child("●")))
+          .when(!editing, (el) => el.child(div().flex_none().child(String(info.count)))));
+      }
+      last = k;
+      if (info && !collapsed && this.groupFolded.has(k) && !r.w.active) continue;
+      if (r.w.active) active = items.length;
+      items.push(info && !collapsed ? v_flex().flex_none().pl(14).child(draw(r)) : draw(r));
+    }
+    return { items, active };
+  }
+
+"""
+    sub("  // Only what's unusual, after the name", methods + "  // Only what's unusual, after the name", "gitTail 註解")
+    return t
 
 
 def main():
