@@ -126,8 +126,8 @@ agent 提問 ──hook──> ~/.local/state/herdr-decisions/pending/<session>.
     太多放不下時橫向捲動，切到某個 space 會自動捲到看得見的位置。左右留白和第二列一樣是 10px；只有在 macOS、沒有標題列、非全螢幕時，左邊才多留位置給視窗的紅黃綠按鈕（規則和內建 tabs mod 的 `lightsPadding` 相同）。折疊、別名、組順序與側欄版共用同一份設定。
   - **第二列：分頁列切成左右各一半**（節點 `tabrow`）：左半是 tab（內建 `tabs`），右半是工具區（節點 `tools`，內容是 `sidebar-tabs` mod——它偵測到版面有 `tools` 節點就畫成工具區，不畫成側欄頁籤列）：
     搜尋、**Agents▾**、**待決策▾**（有題目時帶題數）、**Files▾**、**Changes▾**（有未看過的異動時帶藍點）、≡、最右邊的「＋」（新增 tab，開的是和原本分頁列「＋」同一個選單；`patches/rail.py` 讓 tabs mod 在這個版面不再畫自己的「＋」）。
-    每個「▾」都在滑鼠旁彈出一個面板（`openOverlay` popup，直接重用原本的 agents／decisions／files／changes mod），點外面就收回。≡ 是搜尋／設定／新增機器／瀏覽器（`sidebar-menu` 的 `tnb` 模式，不含側欄頁籤與「暫時展開」）。
-  - **快捷鍵照舊**：`keys.json` 綁的 `sidebar-tabs.go:<頁籤>`（`ctrl-alt-1…4`）、`sidebar-tabs.next`／`prev`（`ctrl-alt-左右`、`ctrl-alt-[ ]`）在這個版面改成開對應的面板（置中的對話框，因為沒有滑鼠位置可以對齊；next／prev 從上一次開的接著輪）。
+    每個「▾」都彈出一個面板（對齊視窗右上角、工具區下方，同一時間只有一個）（`openOverlay` popup，直接重用原本的 agents／decisions／files／changes mod），點外面就收回。≡ 是搜尋／設定／新增機器／瀏覽器（`sidebar-menu` 的 `tnb` 模式，不含側欄頁籤與「暫時展開」）。
+  - **快捷鍵照舊**：`keys.json` 綁的 `sidebar-tabs.go:<頁籤>`（`ctrl-alt-1…4`）、`sidebar-tabs.next`／`prev`（`ctrl-alt-左右`、`ctrl-alt-[ ]`）在這個版面改成開對應的面板（和點按鈕開的同一種彈出面板，固定對齊視窗右上角、工具區下方；next／prev 從上一次開的接著輪）。同一時間只會有一個面板：開新的之前先關掉上一個，所以連按快捷鍵不會疊起來。
     因為指令是 `sidebar-tabs` 收的，所以工具區一定要用 `sidebar-tabs` 這個 mod，不能換成別的名字。
 - **移上去時暫時展開**（選單勾選，存在 localStorage，預設關）：滑鼠在窄條範圍停留 0.25 秒就把側欄展開，離開側欄範圍 0.35 秒就收回原本的寬度。
   按 `»` 或在選單選頁籤視為「固定展開」，不會再自動收回。副作用：側欄是版面的一欄，不是浮在上面，每次展開／收回中間的 terminal 都會被推窄、重新排版一次。

@@ -7,7 +7,7 @@
 1. Herdr.app 行為／外觀像 Orca（鍵位、深色主題）— 已完成。
 2. 「待決策」收件匣：任何 Claude Code session 沒被回答的問題都留著，直到明確解決；卡片清楚、有建議選項按鈕、可直接回覆；
    回覆不受 session 忙碌影響，會排隊並帶識別碼；相似題由提問的 agent 用 `（同 Q-xxxx）` / `Q-xxxx 已解決` 自己整併。
-3. 左側欄頁籤（空間／待決策／Files／Changes）、窄條模式、hover 暫時展開、`≡` 選單。空間列表依「repo 的上一層資料夾」分組（折疊、右鍵改別名、拖曳排序，`rail.py` 補丁，`ALPHA` 可關）；畫面與分組已實測，標題的拖曳與右鍵改別名已由使用者確認。另有「頂部工具列」版面（`layouts/main-decisions-top.json`，`ctrl-shift-l` 切換）：沒有左側欄；第一列 space 列，第二列左半 tab、右半 搜尋／Agents▾／待決策▾／Files▾／Changes▾／≡／＋（新增 tab，最右邊）；右半工具區的 mod 就是 `sidebar-tabs`（快捷鍵 `sidebar-tabs.*` 才收得到，在這個版面改成開面板）。按鈕與 space 列的點擊已由使用者確認正常；快捷鍵已用 `herdr-app do` 實測，鍵盤本身（ctrl-alt-1…4、左右）尚未人工按過。
+3. 左側欄頁籤（空間／待決策／Files／Changes）、窄條模式、hover 暫時展開、`≡` 選單。空間列表依「repo 的上一層資料夾」分組（折疊、右鍵改別名、拖曳排序，`rail.py` 補丁，`ALPHA` 可關）；畫面與分組已實測，標題的拖曳與右鍵改別名已由使用者確認。另有「頂部工具列」版面（`layouts/main-decisions-top.json`，`ctrl-shift-l` 切換）：沒有左側欄；第一列 space 列，第二列左半 tab、右半 搜尋／Agents▾／待決策▾／Files▾／Changes▾／≡／＋（新增 tab，最右邊）；右半工具區的 mod 就是 `sidebar-tabs`（快捷鍵 `sidebar-tabs.*` 才收得到，在這個版面改成開面板；面板對齊右上角、同一時間只開一個）。按鈕與 space 列的點擊已由使用者確認正常；快捷鍵已用 `herdr-app do` 實測，鍵盤本身（ctrl-alt-1…4、左右）與面板位置在不同縮放下的對齊，尚未由使用者確認。
 4. Spaces 的 `＋` 開「新增空間」視窗（推薦資料夾、批量勾選）。
 5. 終端機右鍵選單可複製 Claude Code session 名稱／ID。
 6. 瀏覽器入口（見 README「browser」）：一個入口自動分流——本機（localhost 等）開內嵌 tab（headless Chrome 截圖串流，mod 與 helper 之間用持續的 TCP 連線），其他網址用使用者平常的 Chrome；不是網址就 Google 搜尋。`＋`、`≡` 選單與指令面板都有入口。使用者評估過內嵌 tab 的使用水準不夠好（延遲、輸入法、登入），所以只留給 localhost 與文件。並排功能做了但預設關閉（使用者覺得並排後畫面太小）：`DOCK.side` 在 `browser/main.js` 與 `link.js`，預設 `none`，改 `right`／`left` 即啟用，實作 `browser/open-chrome.sh`，已實測。

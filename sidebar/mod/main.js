@@ -1,6 +1,6 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { agents, spaces, panes, focused, run, theme, layout, setShared, shared, checking, exec, openOverlay, settings, nextCommand } from "herdr";
+import { agents, spaces, panes, focused, run, theme, layout, setShared, shared, checking, exec, openOverlay, closeOverlay, settings, nextCommand } from "herdr";
 
 // 左側欄的頁籤列：空間 / 待決策 / Files / Changes。
 // 內建的頁籤列沒辦法放「還有幾題等你回答」，而待決策的重點就是不能被忘記，所以自己畫，並在「待決策」旁顯示題數。
@@ -65,7 +65,7 @@ export default class SidebarTabs extends View {
         if (!to) continue;
         if (tnb) {   // 沒有側欄：開對應的面板，next / prev 從上一次開的那個接著輪
           this.lastTab = TABS.findIndex(([id]) => id === to);
-          openOverlay({ kind: "dialog", ...PANELS[to] });
+          this.panel(to);
           continue;
         }
         if (narrow()) expandThen(to);   // 窄條放不下內容：先展開再切
@@ -179,12 +179,25 @@ export default class SidebarTabs extends View {
     });
   }
 
+  // 頂部工具列版面的面板：同一時間只開一個（開新的之前先關掉上一個，按快捷鍵、點按鈕都一樣），
+  // 固定對齊視窗右上角、工具區下方（兩列合計 80px，乘上縮放）；量不到視窗大小就退回滑鼠旁。
+  panel(id) {
+    if (this.panelOpen) { try { closeOverlay(this.panelOpen); } catch (_e) {} this.panelOpen = null; }
+    const spec = PANELS[id];
+    let at;
+    try {
+      const z = settings().zoom || 1, vp = globalThis.window.viewport_size();
+      at = { x: Math.max(8, vp.width - spec.width * z - 12), y: 80 * z + 4 };
+    } catch (_e) { at = undefined; }
+    this.panelOpen = openOverlay({ kind: "popup", ...spec, ...(at ? { at } : {}) });
+  }
+
   // 頂部工具列版面的工具區（版面的 `tools` 節點，和分頁列各佔一半）：搜尋、Agents▾、待決策▾（題數）、Files▾、Changes▾（有異動的點）、≡、＋（新增 tab）。
   // 每個「▾」在滑鼠旁彈出面板，點外面收回；快捷鍵（keys.json 的 sidebar-tabs.go / next / prev）開同樣的面板。
   tools(t, list, dot) {
     const blocked = list.filter((a) => a.status === "blocked").length;
     const done = list.filter((a) => a.status === "done").length;
-    const open = (id) => () => openOverlay({ kind: "popup", ...PANELS[id] });
+    const open = (id) => () => this.panel(id);
     const pill = (text, color) => div().px(5).h(15).rounded(8).bg(color).text_color(t.accent_foreground).text_size(10.5).font_semibold().flex_none().child(text);
     const btn = (id, label, action, ...extra) => h_flex().id(id).h(28).px(10).gap(6).items_center().flex_none().rounded(7)
       .text_size(12).text_color(t.muted).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground))
