@@ -82,7 +82,16 @@ RHET = re.compile(r"^(因為|所以|因此|這是因為|原因是|答案是|其�
 
 def split_question(s):
     """s 是一行（已去 markdown）。回傳 (問題前的字, 問題句, 問號後的提示)；不是問句就回傳 None。"""
-    idx = max(s.rfind("?"), s.rfind("？"))
+    # 「…？」『…？』裡的問號是在轉述別的問題，不是這一句在問；把引號內的字蓋掉再找問號
+    masked, depth = [], 0
+    for ch in s:  # 引號可以巢狀（「…『…』…」），要算層數
+        if ch in "「『":
+            depth += 1
+        masked.append("□" if depth else ch)
+        if ch in "」』" and depth:
+            depth -= 1
+    masked = "".join(masked)
+    idx = max(masked.rfind("?"), masked.rfind("？"))
     if idx < 0:
         return None
     tail = s[idx + 1:].strip()
@@ -131,6 +140,33 @@ def build_context(lines, pid, qi, anchor, pre):
     if pre and not pre.rstrip().endswith(("：", ":")):
         out.append(strip_md(pre)[:110])
     return out
+
+
+# 提問的人自己最清楚「這題是不是上一題的延續」，所以由它明說，不用字面相似度去猜（猜錯會把兩件事併成一題）：
+#   （同 Q-xxxx）／（延續 Q-xxxx）／（更新 Q-xxxx）  這題就是那一題，更新那張卡片，不新增
+#   Q-xxxx 已解決／撤回 Q-xxxx／作廢 Q-xxxx          那一題不需要了，移除那張卡片
+QID = r"Q-[0-9a-z]{4}"
+SAME = re.compile(r"[（(\[]?\s*(?:同|延續|更新|取代|接續)\s*(" + QID + r")\s*[）)\]]?")
+RETIRE = re.compile(r"(?:撤回|作廢|取消|已解決)\s*(" + QID + r")|(" + QID + r")\s*(?:已解決|已撤回|已作廢|不需要了)")
+
+
+def qid_of(item):
+    """題目識別碼，和面板（main.js 的 qidOf）算法一致：Q- + 毫秒時間的 36 進位後 4 碼"""
+    n, out = int(item["ts"] * 1000), ""
+    while n:
+        n, r = divmod(n, 36)
+        out = "0123456789abcdefghijklmnopqrstuvwxyz"[r] + out
+    return "Q-" + out[-4:]
+
+
+def find_by_qid(sid, qid):
+    for f in files(sid, ("text",)):
+        try:
+            if qid_of(json.load(open(f, encoding="utf-8"))) == qid:
+                return f
+        except Exception:
+            pass
+    return None
 
 
 def parse_question(text):
@@ -223,10 +259,30 @@ def main():
         write(sid, "perm", base)
     elif ev == "Stop":
         drop(sid, ("ask", "perm"))  # 回合結束，對話框不可能還在等
-        found = parse_question(last_assistant_text(p))
+        text = last_assistant_text(p)
+        tail = "\n".join(text.strip().splitlines()[-4:])
+        for m in RETIRE.finditer(tail):   # 提問的人說這題不需要了
+            f = find_by_qid(sid, m.group(1) or m.group(2))
+            if f:
+                os.remove(f)
+        found = parse_question(text)
         if found:
             question, hint, context, options = found
-            for f in files(sid, ("text",)):  # 同一句問題不重複記
+            ref = SAME.search(question + "\n" + hint)
+            question, hint = SAME.sub("", question).strip(), SAME.sub("", hint).strip()
+            target = find_by_qid(sid, ref.group(1)) if ref else None
+            if target:   # 同一題：更新原來那張（保留識別碼和時間）
+                try:
+                    old = json.load(open(target, encoding="utf-8"))
+                    old.update(question=question, hint=hint, context=context, options=options,
+                               updated=time.time(), merged=old.get("merged", 0) + 1)
+                    old.pop("followup", None)
+                    with open(target, "w", encoding="utf-8") as w:
+                        w.write(json.dumps(old, ensure_ascii=False))
+                    return
+                except Exception:
+                    pass
+            for f in files(sid, ("text",)):   # 一字不差的同一句不重複記
                 try:
                     if json.load(open(f, encoding="utf-8")).get("question") == question:
                         return
