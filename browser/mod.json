@@ -1,0 +1,1 @@
+{ "place": "none", "title": "瀏覽器", "overlay": { "kind": "dialog", "width": 560 }, "link_handlers": [{ "kind": "url", "pattern": "^https?://" }] }

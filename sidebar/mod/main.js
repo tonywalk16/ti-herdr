@@ -10,7 +10,7 @@ const PENDING = "$HOME/.local/state/herdr-decisions/pending";
 const HEAD_FULL = 36;   // 展開時頁籤列的高度
 const RAIL_PX = 44;    // 窄條的寬度（版面允許的最小值）
 const HEAD_RAIL = 104;  // 窄條時頁籤列的高度：三個按鈕一列一個（展開 / 搜尋 / 選單）
-const MENU_HEIGHT = 10 + (4 + 3 + 1) * 31 + 22;   // 選單的高度，要和 sidebar/menu 的列數一致（4 個頁籤、3 個動作、1 個勾選、2 條分隔線）
+const MENU_HEIGHT = 10 + (4 + 4 + 1) * 31 + 22;   // 選單的高度，要和 sidebar/menu 的列數一致（4 個頁籤、4 個動作、1 個勾選、2 條分隔線）
 
 // 目前聚焦的資料夾（和 Changes 頁籤用同一套判斷）；在別台機器上的就不看
 function location() {

@@ -17,6 +17,8 @@ const ACTIONS = [
   ["search", "搜尋", "mod.open", { name: "picker" }],
   ["settings", "設定", "app.settings", undefined],
   ["machine", "新增機器…", "mod.open", { name: "machine-add" }],
+  // 開瀏覽器 tab：args 用函式，每次點才產生新的 id（tab 名稱 bt-<id>，browser-tab 靠它找到自己的 tab）
+  ["browser", "瀏覽器", "tab.new", () => { const id = Math.random().toString(36).slice(2, 10); return { mod: "browser-tab", name: `bt-${id}`, props: { id } }; }],
 ];
 
 export default class SidebarMenu extends View {
@@ -67,7 +69,7 @@ export default class SidebarMenu extends View {
       .child(div().h(1).mx(4).my(5).bg(t.border))
       .children(ACTIONS.map(([id, label, command, args]) => h_flex().id(`sa-${id}`).h(31).px(9).gap(10).rounded(7).items_center().flex_none()
         .text_color(t.foreground).hover((s) => s.bg(t.selected))
-        .on_click(() => { closeOverlay(props().overlay); run(command, args); })
+        .on_click(() => { closeOverlay(props().overlay); run(command, typeof args === "function" ? args() : args); })
         .child(div().flex_1().child(label))))
       // 勾選：窄條時滑鼠移上去就暫時展開側欄，移開就收回（不是永久展開）
       .child(div().h(1).mx(4).my(5).bg(t.border))

@@ -51,6 +51,20 @@ install -m 644 "$HERE/terminal-menu/main.js" "$TMENU/main.js"
 install -m 644 "$HERE/terminal-menu/mod.json" "$TMENU/mod.json"
 herdr-app check "$TMENU"
 
+# 簡單瀏覽器：網址列視窗＋接手終端機的 http(s) 連結，畫面由 Chromium／Google Chrome 顯示（Herdr 沒有內嵌網頁檢視）
+BROWSER="$HOME/.config/herdr-app/mods/browser"
+mkdir -p "$BROWSER"
+for f in main.js link.js mod.json; do install -m 644 "$HERE/browser/$f" "$BROWSER/$f"; done
+herdr-app check "$BROWSER"
+
+# 瀏覽器 tab（原型）：mod ＋ 後端（start.sh 啟動 headless Chromium／Chrome 與 cdp.mjs）
+BTAB="$HOME/.config/herdr-app/mods/browser-tab"
+mkdir -p "$BTAB" "$SHARE/browser"
+for f in main.js mod.json; do install -m 644 "$HERE/browser/tab/$f" "$BTAB/$f"; done
+install -m 644 "$HERE/browser/helper/cdp.mjs" "$SHARE/browser/cdp.mjs"
+install -m 755 "$HERE/browser/helper/start.sh" "$SHARE/browser/start.sh"
+herdr-app check "$BTAB"
+
 # 版面檔：只在明確加 --layout 時才覆蓋（會動到整個視窗的配置，先備份）
 if [ "${1:-}" = "--layout" ]; then
   LAYOUT="$HOME/.config/herdr-app/layouts/main-decisions.json"
