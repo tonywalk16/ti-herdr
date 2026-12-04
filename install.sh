@@ -30,6 +30,13 @@ install -m 644 "$HERE/sidebar/mod/main.js" "$TABS/main.js"
 install -m 644 "$HERE/sidebar/mod/mod.json" "$TABS/mod.json"
 herdr-app check "$TABS"
 
+# 窄條裡 ≡ 按鈕跳出的選單（選頁籤、勾選「移上去時暫時展開」）
+MENU="$HOME/.config/herdr-app/mods/sidebar-menu"
+mkdir -p "$MENU"
+install -m 644 "$HERE/sidebar/menu/main.js" "$MENU/main.js"
+install -m 644 "$HERE/sidebar/menu/mod.json" "$MENU/mod.json"
+herdr-app check "$MENU"
+
 # 版面檔：只在明確加 --layout 時才覆蓋（會動到整個視窗的配置，先備份）
 if [ "${1:-}" = "--layout" ]; then
   LAYOUT="$HOME/.config/herdr-app/layouts/main-decisions.json"

@@ -1,0 +1,60 @@
+import { View, div } from "gpui-kit";
+import { h_flex, v_flex } from "gpui-base";
+import { theme, run, props, closeOverlay, setShared, shared } from "herdr";
+
+// 窄條裡 ≡ 按鈕跳出的選單：選要看哪一個頁籤（旁邊帶提示）。
+// 選了之後會把側欄展開回原本的寬度再切過去：窄條只有 44px，待決策／檔案樹在裡面看不了。
+// 由 sidebar-tabs 開啟，props: { marks: { "sidebar-lists": "blocked"|"done"|null, decisions: 題數, changes: true|false } }
+const ITEMS = [["sidebar-lists", "空間"], ["decisions", "待決策"], ["files", "Files"], ["changes", "Changes"]];
+
+export default class SidebarMenu extends View {
+  init(_props, cx) {
+    this.handle = cx.focus_handle();
+    this.handle.focus();
+  }
+
+  pick(id) {
+    closeOverlay(props().overlay);
+    setShared("sidebar.peek", null);   // 選頁籤 = 要固定展開，不是 hover 暫時展開
+    const w = Number(shared("sidebar.width"));
+    setShared("sidebar.collapsed", false);
+    run("layout.resize", { id: "sidebar", px: w >= 300 ? w : 340 });
+    run("layout.select", { stack: "sidebar-stack", child: id });
+  }
+
+  render() {
+    const t = theme();
+    const marks = props()?.marks ?? {};
+    const dot = (color) => div().size(7).rounded(4).flex_none().bg(color);
+    const hint = (id) => {
+      if (id === "decisions" && marks.decisions > 0)
+        return div().px(5).h(15).rounded(8).bg(t.blocked).text_color(t.accent_foreground).text_size(10.5).font_semibold().child(String(marks.decisions));
+      if (id === "changes" && marks.changes) return dot(t.accent);
+      if (id === "sidebar-lists" && marks["sidebar-lists"]) return dot(t[marks["sidebar-lists"]]);
+      return null;
+    };
+    const peekOn = shared("sidebar.hoverPeek") === true;
+    return v_flex().w_full().h(10 + ITEMS.length * 31 + 11 + 31).bg(t.popover).p(5).text_size(12.8)
+      .id("sidebar-menu").track_focus(this.handle)
+      .on_key_down((e) => {
+        if (e.modifiers.control || e.modifiers.platform || e.modifiers.alt) return;
+        if (/^[1-4]$/.test(e.key)) this.pick(ITEMS[Number(e.key) - 1][0]);
+      })
+      .children(ITEMS.map(([id, label], i) => {
+        const h = hint(id);
+        return h_flex().id(`sm-${id}`).h(31).px(9).gap(10).rounded(7).items_center().flex_none()
+          .text_color(t.foreground).hover((s) => s.bg(t.selected))
+          .on_click(() => this.pick(id))
+          .child(div().flex_1().child(label))
+          .when(Boolean(h), (el) => el.child(h))
+          .child(div().text_size(11).text_color(t.dim).child(String(i + 1)));
+      }))
+      // 勾選：窄條時滑鼠移上去就暫時展開側欄，移開就收回（不是永久展開）
+      .child(div().h(1).mx(4).my(5).bg(t.border))
+      .child(h_flex().id("sm-peek").h(31).px(9).gap(10).rounded(7).items_center().flex_none()
+        .text_color(t.foreground).hover((s) => s.bg(t.selected))
+        .on_click(() => { setShared("sidebar.hoverPeek", !peekOn); closeOverlay(props().overlay); })
+        .child(div().w(14).text_color(peekOn ? t.accent : t.dim).child(peekOn ? "☑" : "☐"))
+        .child(div().flex_1().child("移上去時暫時展開")));
+  }
+}
