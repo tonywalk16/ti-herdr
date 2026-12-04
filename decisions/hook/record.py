@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Herdr 待決策收件匣：記錄 agent 提出、還沒被回答的問題。
-# 由 Claude Code hook 呼叫（stdin 是 hook 的 JSON）。永遠 exit 0、不輸出任何東西。
+# 由 Claude Code hook 呼叫（stdin 是 hook 的 JSON）。永遠 exit 0；只有 UserPromptSubmit 在還有未解決的文字提問時會輸出一段提醒給 agent。
 # 只在 Herdr 的 terminal 裡記錄（要有 HC_TERMINAL_ID，卡片才回得去那個 terminal）。
 #
 # 每一題一個檔案：<session>__<ask|perm|text>-<毫秒時間>.json
@@ -107,6 +107,9 @@ def split_question(s):
     return pre.strip(), seg.strip(), tail
 
 
+# 提問的人在選項裡標「（建議）」「（推薦）」「(recommended)」或開頭加 ★，卡片會把它凸顯
+REC = re.compile(r"\s*[（(]\s*(?:建議|推薦|recommended)\s*[）)]\s*|^\s*★\s*", re.I)
+
 # 小標題：# 標題、整行粗體、或 40 字內以「：」結尾的短句（例如「我打算這樣修：」）
 HEAD = re.compile(r"^\s*(?:#{1,6}\s+\S.*|\*\*[^*]{1,60}\*\*[：:]?|\S.{0,38}[：:])\s*$")
 CTX_MAX = 8
@@ -157,6 +160,53 @@ def qid_of(item):
         n, r = divmod(n, 36)
         out = "0123456789abcdefghijklmnopqrstuvwxyz"[r] + out
     return "Q-" + out[-4:]
+
+
+def _norm(t):
+    return re.sub(r"[\W_]+", "", t or "").lower()
+
+
+def _bigrams(t):
+    t = _norm(t)
+    return {t[i:i + 2] for i in range(len(t) - 1)} or ({t} if t else set())
+
+
+def _jac(a, b):
+    return len(a & b) / len(a | b) if a and b else 0.0
+
+
+def _head(label):
+    """選項的主干：冒號、括號、逗號、句號之前的字。重問時選項後面的說明常常改寫，主干才是這個選項是什麼。"""
+    return _norm(re.split(r"[：:（(，,。；;]", label or "")[0])
+
+
+def same_question(old, question, options):
+    """程式自己判斷「這題是不是已經有一張卡片在問了」，保守：寧可多一張，也不要把兩件事併成一題。
+    任一成立就算同一題：
+      1. 問題句幾乎一樣（字面相似度 ≥ 0.55），或一句完整包含另一句（≥ 8 字）
+      2. 選項主干（說明文字之前的部分）至少 2 個相同，且集合相似度 ≥ 0.5：同一組選項就是同一個決定
+      3. 選項整句幾乎一樣（至少 2 個）而問題句也有點像"""
+    oq, nq = _norm(old.get("question")), _norm(question)
+    qs = _jac(_bigrams(old.get("question")), _bigrams(question))
+    if qs >= 0.55 or (min(len(oq), len(nq)) >= 8 and (oq in nq or nq in oq)):
+        return True
+    ho = {_head(o.get("label")) for o in old.get("options") or [] if o.get("label")} - {""}
+    hn = {_head(o.get("label")) for o in options or [] if o.get("label")} - {""}
+    if len(ho & hn) >= 2 and _jac(ho, hn) >= 0.5:
+        return True
+    a = {_norm(o.get("label")) for o in old.get("options") or [] if o.get("label")}
+    b = {_norm(o.get("label")) for o in options or [] if o.get("label")}
+    return len(a) >= 2 and len(b) >= 2 and _jac(a, b) >= 0.6 and qs >= 0.25
+
+
+def find_similar(sid, question, options):
+    for f in sorted(files(sid, ("text",))):
+        try:
+            if same_question(json.load(open(f, encoding="utf-8")), question, options):
+                return f
+        except Exception:
+            pass
+    return None
 
 
 def find_by_qid(sid, qid):
@@ -218,8 +268,52 @@ def parse_question(text):
                 return None
             opts, ctx_to = [], qi  # 問題行前面還有一句話（pre）→ 前面的清單是說明，不是選項
     context = build_context(lines, pid, qi, ctx_to, pre)
-    options = [{"n": m.group(1), "label": strip_md(m.group(2))[:90]} for m in opts][:6]
+    options = []
+    for m in opts[:6]:
+        label = strip_md(m.group(2))
+        rec = bool(REC.search(label))
+        label = REC.sub("", label).strip()[:90]
+        options.append({"n": m.group(1), "label": label, **({"recommended": True} if rec else {})})
     return question[:300], hint[:120], context, options
+
+
+# 使用者明確選了編號（「選 1」「3，…」「第 2 個」）→ 那題就是被回答了，自動移除，不用等 agent 宣告。
+# 只收明確的寫法：「選／選擇／選項／第」加編號，或一開頭就是編號後面接標點／結尾；「3 個地方」這種不算。
+PICK1 = re.compile(r"^\s*(?:選擇?|選項|第)\s*(\d{1,2}|[A-Z])(?![\w])")
+PICK2 = re.compile(r"^\s*(\d{1,2})\s*(?:[.)、:：,，。！!]|$)")
+
+
+def pick_card(sid, prompt):
+    m = PICK1.match(prompt) or PICK2.match(prompt)
+    if not m:
+        return None
+    n, best = m.group(1), None
+    for f in files(sid, ("text",)):
+        try:
+            d = json.load(open(f, encoding="utf-8"))
+        except Exception:
+            continue
+        if any(str(o.get("n")) == n for o in d.get("options") or []) and (best is None or d["ts"] > best[0]):
+            best = (d["ts"], f)
+    return best[1] if best else None
+
+
+def remind(sid):
+    """還有沒解決的文字提問：把清單交給 agent（UserPromptSubmit 的輸出會進它的上下文），
+    由它判斷使用者這次的訊息有沒有回答，回答了就在回覆最後寫「Q-xxxx 已解決」。"""
+    cards = []
+    for f in sorted(files(sid, ("text",))):
+        try:
+            d = json.load(open(f, encoding="utf-8"))
+            cards.append(f"- {qid_of(d)}「{d.get('question', '')[:60]}」")
+        except Exception:
+            pass
+    if not cards:
+        return
+    text = ("【待決策】這個 session 還有未解決的提問：\n" + "\n".join(cards[:6]) +
+            "\n使用者這次的訊息如果已經回答、或讓其中某題不需要了，請在你回覆的最後幾行寫「Q-xxxx 已解決」（每題一行）；"
+            "沒有被回答的不要寫，它要留給使用者決定。")
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": text}}, ensure_ascii=False))
 
 
 def main():
@@ -271,6 +365,8 @@ def main():
             ref = SAME.search(question + "\n" + hint)
             question, hint = SAME.sub("", question).strip(), SAME.sub("", hint).strip()
             target = find_by_qid(sid, ref.group(1)) if ref else None
+            if not target:   # 沒聲明也自動收斂：已有幾乎相同的題目就更新那一張，不再堆新的
+                target = find_similar(sid, question, options)
             if target:   # 同一題：更新原來那張（保留識別碼和時間）
                 try:
                     old = json.load(open(target, encoding="utf-8"))
@@ -292,7 +388,13 @@ def main():
             write(sid, "text", base)
     elif ev == "UserPromptSubmit":
         drop(sid, ("ask", "perm"))
-        for f in files(sid, ("text",)):  # 不移除，只標記「你之後在 session 裡又輸入過」
+        hit = pick_card(sid, p.get("prompt") or "")   # 明確選了編號：那題已回答，直接移除
+        if hit:
+            try:
+                os.remove(hit)
+            except FileNotFoundError:
+                pass
+        for f in files(sid, ("text",)):  # 其餘不移除，只標記「你之後在 session 裡又輸入過」
             try:
                 d = json.load(open(f, encoding="utf-8"))
                 d["followup"] = time.time()
@@ -300,6 +402,7 @@ def main():
                     w.write(json.dumps(d, ensure_ascii=False))
             except Exception:
                 pass
+        remind(sid)
     elif ev == "SessionEnd":
         drop(sid, ("ask", "perm", "text"))
 

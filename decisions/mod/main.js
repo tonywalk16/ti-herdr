@@ -244,13 +244,20 @@ export default class Decisions extends View {
       .text_color(primary ? t.solid_foreground : t.foreground).text_size(11.5)
       .hover((s) => s.opacity(0.88)).on_click(action).child(text);
     // 建議選項：標題（粗）+ 說明，整列可點
-    const optRow = (id, n, label, desc, action) => v_flex().id(id).min_w_0().px(10).py(8).gap(3).rounded(6)
-      .border(1).border_color(t.input).bg(t.raised)
-      .hover((s) => s.opacity(0.88)).on_click(action)
-      .child(h_flex().gap(8).items_start()
-        .child(div().text_size(13).font_semibold().text_color(t.accent).child(String(n)))
-        .child(div().flex_1().min_w_0().text_size(13).font_semibold().text_color(t.foreground).child(label)))
-      .when(Boolean(desc), (el) => el.child(div().pl(18).text_size(11.5).text_color(t.muted).child(desc)));
+    // 建議的選項（提問的人標「（建議）」「(Recommended)」）：強調色邊框＋淡底＋「建議」徽章
+    const REC = /\s*[（(]\s*(?:建議|推薦|recommended)\s*[）)]\s*/i;
+    const optRow = (id, n, label, desc, action, rec) => {
+      const isRec = Boolean(rec) || REC.test(label ?? "");
+      const text = String(label ?? "").replace(REC, " ").trim();
+      return v_flex().id(id).min_w_0().px(10).py(8).gap(3).rounded(6)
+        .border(isRec ? 2 : 1).border_color(isRec ? t.accent : t.input).bg(isRec ? t.selected : t.raised)
+        .hover((s) => s.opacity(0.88)).on_click(action)
+        .child(h_flex().gap(8).items_start()
+          .child(div().text_size(13).font_semibold().text_color(t.accent).child(String(n)))
+          .child(div().flex_1().min_w_0().text_size(13).font_semibold().text_color(t.foreground).child(text))
+          .when(isRec, (el) => el.child(div().flex_none().px(6).rounded(4).bg(t.accent).text_size(10.5).font_semibold().text_color(t.solid_foreground).child("建議"))))
+        .when(Boolean(desc), (el) => el.child(div().pl(18).text_size(11.5).text_color(t.muted).child(desc)));
+    };
     // 問題：整張卡片最醒目的一行
     const question = (header, text, context) => v_flex().gap(5)
       .children((context ?? []).map((l) => div().text_size(11.5).text_color(t.dim).child(l)))
@@ -318,7 +325,7 @@ export default class Decisions extends View {
                   (_e, cx) => {
                     const said = o.plain ? o.label : `選 ${o.n}：${o.label}`;
                     this.say(it, `${this.tag(it)}${said}`, said, cx, true);
-                  })))))
+                  }, o.recommended)))))
               .when(Boolean(p.followup), (el) => el.child(div().text_size(11).text_color(t.dim)
                 .child("你之後在 session 裡又輸入過內容，這題可能已經回答了；若是，請按「已解決」")));
           }
