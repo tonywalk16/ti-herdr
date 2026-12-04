@@ -1,5 +1,5 @@
 import { View, div } from "gpui-kit";
-import { h_flex } from "gpui-base";
+import { h_flex, ScrollHandle } from "gpui-base";
 import { agents, spaces, panes, focused, run, theme, layout, setShared, shared, checking, exec } from "herdr";
 
 // 左側欄的頁籤列：空間 / 待決策 / Files / Changes。
@@ -35,6 +35,7 @@ function find(node, id) {
 
 export default class SidebarTabs extends View {
   init(_props, cx) {
+    this.scroll = ScrollHandle.new();   // 側欄被拖窄時頁籤列可以橫向捲動
     this.count = 0;
     this.seen = {};       // git 資料夾 -> 你上次在 Changes 頁籤看到的狀態
     this.changed = false; // Changes 有你還沒看過的異動
@@ -104,10 +105,13 @@ export default class SidebarTabs extends View {
     };
     const dot = (color) => div().size(7).rounded(4).flex_none().bg(color);
 
-    const full = () => h_flex().size_full().px(8).gap(2).items_center().bg(t.chrome)
-      .children(TABS.map(([id, label]) => {
+    const ai = Math.max(0, TABS.findIndex(([id]) => id === active));
+    const full = () => h_flex().size_full().px(8).items_center().bg(t.chrome)
+      .child(h_flex().id("st-scroll").flex_1().min_w(0).h_full().items_center().gap(2).overflow_x_scrollbar().track_scroll(this.scroll)
+        .on_size_change((_size, cx) => { this.scroll.scroll_to_item(ai); cx.notify(); })   // 寬度變了或切頁籤：把目前的頁籤捲進可視範圍
+        .children(TABS.map(([id, label]) => {
         const on = active === id;
-        return h_flex().id(`st-${id}`).h(26).px(9).gap(6).items_center().rounded(6).text_size(12)
+        return h_flex().id(`st-${id}`).h(26).px(9).gap(6).flex_none().items_center().rounded(6).text_size(12)
           .bg(on ? t.selected : t.chrome).text_color(on ? t.foreground : t.muted)
           .hover((s) => s.bg(t.hover))
           .on_click(() => run("layout.select", { stack: "sidebar-stack", child: id }))
@@ -115,7 +119,7 @@ export default class SidebarTabs extends View {
           .when(id !== "decisions" && !on && mark[id], (el) => el.child(dot(mark[id])))
           .when(id === "decisions" && this.count > 0, (el) => el.child(
             div().px(5).h(15).rounded(8).bg(t.blocked).text_color(t.accent_foreground).text_size(10.5).font_semibold().child(String(this.count))));
-      }));
+      })));
 
     // 窄條（側欄收起來，實際只有 44～76px）：四個頁籤排不下，只放一個按鈕。
     // 有事要看時顯示最該看的那個頁籤的單字並用提示色（待決策 > Changes > 空間），沒事時顯示「≡」；
