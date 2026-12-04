@@ -18,7 +18,7 @@ const SAFE = /^[A-Za-z0-9_-]+$/;
 
 // 題目識別碼（顯示在卡片上，回覆時一併送出，讓 agent 知道你在回哪一題）
 // 是非題（「…嗎？」「要不要…」「是否…」）沒有條列選項時，自動給「要／不要」兩個按鈕，不必手打
-const YESNO = /(嗎|要不要|是否|可不可以|好不好)[^？?]{0,12}[？?]\s*$/;
+const YESNO = /^(要不要|是否|可不可以|好不好)|(嗎|要不要|是否|可不可以|好不好)[^？?]{0,12}[？?]\s*$/;
 const YESNO_OPTS = [{ n: "›", label: "要", plain: true }, { n: "›", label: "不要", plain: true }];
 
 const qidOf = (p) => "Q-" + Math.floor(p.ts * 1000).toString(36).slice(-4);
