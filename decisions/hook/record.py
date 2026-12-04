@@ -260,7 +260,7 @@ def main():
     elif ev == "Stop":
         drop(sid, ("ask", "perm"))  # 回合結束，對話框不可能還在等
         text = last_assistant_text(p)
-        tail = "\n".join(text.strip().splitlines()[-4:])
+        tail = "\n".join(text.strip().splitlines()[-12:])
         for m in RETIRE.finditer(tail):   # 提問的人說這題不需要了
             f = find_by_qid(sid, m.group(1) or m.group(2))
             if f:
