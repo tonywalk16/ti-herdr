@@ -36,15 +36,27 @@ agent 提問 ──hook──> ~/.local/state/herdr-decisions/pending/<session>.
 
 每一題獨立一個檔案（`<session>__<ask|perm|text>-<時間>.json`），同一個 session 可以同時有好幾題未回答。
 
-**同一題不要重複堆：由提問的 agent 自己聲明**（不用字面相似度去猜，猜錯會把兩件事併成一題）
+**同一題不要重複堆：程式自動收斂，agent 也可以明說**
 
-提問的人最清楚「這題是不是上一題的延續」。在最後的訊息裡：
+同一個 session 又問了幾乎一樣的題目時，程式自己收斂成一張卡片（保留識別碼和時間，更新內容），不需要 agent 記得宣告。
+判斷刻意保守，寧可多一張也不要把兩件事併成一題（`record.py` 的 `same_question`），任一成立就算同一題：
+問題句字面相似度 ≥ 0.55 或一句完整包含另一句（≥ 8 字）；選項**主干**（冒號、括號、逗號、句號之前的字）至少 2 個相同且集合相似度 ≥ 0.5
+（重問時選項後面的說明常被改寫，主干才是「這個選項是什麼」）；選項整句幾乎一樣（≥ 2 個）而問題句也有點像。
+換了問法、字面差很多的題目程式認不出來，這時提問的 agent 明說最準：
 
 | 寫法 | 效果 |
 |---|---|
-| 問題後面加 `（同 Q-xxxx）`（也可用「延續／更新／取代」） | 更新那一張卡片（保留識別碼和時間），不新增；標記不會顯示在問題上 |
+| 問題後面加 `（同 Q-xxxx）`（也可用「延續／更新／取代」） | 更新那一張卡片，不新增；標記不會顯示在問題上 |
 | `Q-xxxx 已解決`、`撤回 Q-xxxx`、`作廢 Q-xxxx`（出現在最後 12 行內） | 移除那張卡片 |
-| 什麼都不寫 | 當作新的一題 |
+| 什麼都不寫 | 程式自動判斷：像舊題就併入，否則當作新的一題 |
+
+**建議選項**：選項後面加 `（建議）`、`（推薦）`、`(Recommended)` 或開頭加 `★`，卡片會把該選項凸顯（強調色邊框、淡底、「建議」徽章）；
+選擇題（AskUserQuestion）的選項標籤含 `(Recommended)` 也一樣。直接回覆的輸入框仍在選項下面。
+
+**使用者回答後自動解決**（`UserPromptSubmit` hook，同樣不靠字面相似度亂猜）：
+- 你的回覆明確選了編號（「選 1」「選擇 3」「第 2 個」，或一開頭就是「3，…」「2。」），hook 直接移除那個 session 裡最新、有該編號選項的卡片；「3 個地方有問題」這種不算。
+- 其他需要語意判斷的（例如只回「好」），hook 把這個 session 還沒解決的提問清單放進 agent 的上下文，請它依你的回覆判斷，回答了就在回覆最後寫 `Q-xxxx 已解決`；沒被回答的不准撤，留給你決定。
+- 刻意不採「你之後有打字就當已解決」：你可能只是在提供別的回饋，那題其實還沒回答（例如被晾著的「要不要提交」）。
 
 另外：問號在 `「…」` 引號裡不算提問（轉述別的問題）；一字不差的同一句問題仍不會重複記。
 
@@ -119,6 +131,28 @@ agent 提問 ──hook──> ~/.local/state/herdr-decisions/pending/<session>.
 - 安裝：`sh install.sh --layout`（會先備份現有版面到 `~/.local/share/herdr-decisions/`）。不加 `--layout` 不會動版面。
 - 還原：備份檔 `layout-main-decisions.json.bak-<時間>`；或 `ctrl-alt-shift-escape` 回到預設版面。
 - 注意：官方文件寫 stack 的 `header` 可以是字串 `"tabs"`，實際解析器要的是結構（`{"content": ...}`），文件與實作不一致。
+
+### browser：簡單瀏覽器（兩種並存）
+
+Herdr 的 mod 沒有內嵌網頁檢視，也不能把別的程式的視窗塞進 pane，所以有兩種做法，各有用途：
+
+| | 瀏覽器 tab（`browser/tab/`） | 外開視窗（`browser/main.js`、`link.js`） |
+|---|---|---|
+| 畫面在哪 | Herdr 的 tab 裡（截圖串流） | 外部的 Chromium／Chrome 視窗 |
+| 登入狀態 | 獨立 profile，沒有你平常的登入；Google 這類會擋自動化瀏覽器，登不進去 | 你平常的 Chrome，登入狀態都在 |
+| 適合 | localhost 開發頁、文件、不用登入的網站 | 要登入的網站、影片、複雜網頁 |
+| 入口 | `＋` 選單「Browser…」、`≡` 選單「瀏覽器」；指令 `herdr-app do tab.new --mod browser-tab --name bt-<id> --props '{"id":"<id>","url":"…"}'` | `herdr-app do mod.open --name browser`（網址列視窗）；終端機 Cmd-click 的 http(s) 連結（版面檔 `link_handlers` 登記 `browser`） |
+
+**瀏覽器 tab 的做法**：`browser/helper/start.sh` 啟動 headless Chromium／Chrome（獨立 profile `~/.local/state/herdr-browser/profile`，遠端除錯埠 9333）和
+`cdp.mjs`（127.0.0.1:9334）。每個 tab 一個 id（`props.id`），helper 為它在 Chrome 開一個獨立頁面，用 CDP 的 `Page.startScreencast` 取得畫面，
+存成 `~/.config/herdr-app/browser-frames/<id>/f-<n>.jpg`（每幀新檔名，避開圖片依檔名快取）。mod 用 `image()` 顯示，
+滑鼠、滾輪、鍵盤用 `Input.dispatch*` 轉送過去；游標形狀（手指、I 形、自訂的 `cursor:`）由 helper 問頁面「滑鼠下面的元素是什麼」再回傳。
+- tab 名稱＝頁面標題，pane 標題＝網域。開 tab 時名稱先用 `bt-<id>`，mod 靠它找到自己的 tab 再改名。
+- tab 關掉：helper 超過 15 秒沒收到那個 id 的輪詢就關掉它的頁面（tab 不是作用中時 mod 的 `close()` 不會被呼叫，所以不靠它）；最後一個頁面關掉後 3 秒，Chrome 和 helper 一起結束；
+  啟動後 60 秒內沒人開頁面也會自己結束（`install.sh` 的 `herdr-app check` 會真的執行 `init()`，順手把後端帶起來）。
+- 限制：畫面是截圖串流，約每秒幾格，有延遲；中文輸入法、複製貼上、影片、檔案下載／上傳沒有處理；多個 tab 共用同一個 Chrome 與 profile。
+- **Google 登入**：headless＋遠端除錯會被 Google 判為自動化瀏覽器而擋掉。要登入請用外開視窗；或自己用有視窗的 Chrome 開同一個 profile 登入一次再關掉（不保證沿用）。不做偽裝瀏覽器身分的繞法。
+- 網址只開 http(s)；沒寫通訊協定的補 `https://`（localhost、IP 補 `http://`），`file:`、`javascript:` 一律拒絕。用 Chromium 優先，沒有就 Google Chrome。
 
 ### 快捷鍵
 

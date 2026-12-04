@@ -10,20 +10,22 @@
 3. 左側欄頁籤（空間／待決策／Files／Changes）、窄條模式、hover 暫時展開、`≡` 選單。
 4. Spaces 的 `＋` 開「新增空間」視窗（推薦資料夾、批量勾選）。
 5. 終端機右鍵選單可複製 Claude Code session 名稱／ID。
+6. 簡單瀏覽器（兩種並存，見 README「browser」）：瀏覽器 tab（headless Chrome 截圖串流＋轉送輸入）與外開 Chrome 視窗；`＋` 與 `≡` 選單都有入口。
+7. 待決策：同題自動收斂（`record.py` 的 `same_question`）、選項標「（建議）」會凸顯。
 
-## 目前狀態
-- 以上全部已實作、已提交；最新提交見 `git log`。
-- 已由使用者實際驗證：窄條 hover 提示、新增空間（批量）、右鍵複製 session 名稱、側欄頁籤快捷鍵。
-- 做法重點與限制都寫在 `README.md`；內建 mod 的補丁在 `patches/rail.py`（Herdr 更新後可能被蓋掉，重跑 `python3 -I patches/rail.py`）。
+## 目前狀態（2026-12-04 重新確認）
+- 以上全部已實作、已提交並推到 `origin/main`（最新提交見 `git log`），工作區乾淨。
+- 安裝副本（5 個 mod、版面檔、`record.py`、主題、`keys.json`）與專案逐一比對一致；`herdr-app status` 無錯誤；hook 已接上；`patches/rail.py` 已套用。
+- 使用者表示先前列為「還沒驗證」的項目都已實際測試過：hover 暫時展開、`≡` 選單、待決策（權限卡片、多選題、排隊保留、`（同 Q-xxxx）`、草稿還原）、Changes 小圓點。逐項結果沒有另外記錄。
+- 做法重點與限制都寫在 `README.md`；內建 mod 的補丁在 `patches/rail.py`（Herdr 更新後可能被蓋掉，重跑 `python3 -I patches/rail.py`；它不認 `--help`，會直接執行）。
 
-## 還沒驗證／已知問題（接手可以先做這些）
-- **側欄頁籤快捷鍵**：已驗證可用：`ctrl-alt-]` / `ctrl-alt-[`（左右循環）、`ctrl-alt-1…4`、`cmd-shift-e`、`cmd-shift-g`。
-  `ctrl-alt-←/→` 按了沒反應（原因未知，指令 `herdr-app do sidebar-tabs.next` 是通的，推測按鍵被系統攔走）；綁定還留著，要清掉可從 `keys.json` 刪。
-- hover 暫時展開：行為與「勾選有沒有記住」未驗證。
-- `≡` 選單從窄條實際點開（高度 280）、展開時頂端列 `≡` 的點擊。
-- 待決策：權限卡片（允許／拒絕）、多選題／多題一起問、重新載入後草稿還原、session 忙碌時「排隊保留」路徑、`（同 Q-xxxx）` 經真實 hook 的情況（只模擬過）。
-- Changes 頁籤的小圓點：測試時 session 所在目錄不是 git repo，沒實測。
-- `cmd-l`（`layout.toggle:panel`）指向已移除的面板，沒作用；要不要改綁別的請問使用者。
+## 還在懸而未決
+- `ctrl-alt-←/→` 按了沒反應（指令 `herdr-app do sidebar-tabs.next` 是通的，推測按鍵被系統攔走）；可用的是 `ctrl-alt-]` / `ctrl-alt-[`。綁定還留著，要不要從 `keys.json` 刪請問使用者。
+- `cmd-l`（`layout.toggle:panel`）指向已移除的面板，沒作用；要改綁別的（例如聚焦瀏覽器 tab 網址列）或刪除請問使用者。
+- `space-add` 的 `herdr-app check` 會出現 WARN（reload 後有背景工作被擱置，要在 `init()` 重新註冊）；不是錯誤，狀態無異常，尚未處理。
+- 瀏覽器 tab 尚未做：中文輸入法、複製貼上、檔案下載／上傳、每個 tab 獨立的 profile。Google 登入會被擋（headless），見 README。
+- 「把真的 Chrome 視窗嵌進 pane」做不到（Herdr mod 沒有原生視窗嵌入，macOS 也不允許把別的程式視窗塞進來）；只可能做成一個「跟著 pane 位置移動的浮動視窗」，需要輔助使用權限、脆弱，沒做。
+- 改了但還沒提交的東西很多（待決策收斂與建議標記、browser 外開與 tab、`＋`／`≡` 入口、`rail.py`），提交前先看 `git status`；`decisions/mod/gpui-kit.d.ts` 與 `jsconfig.json` 是 Herdr 自己產生的，不要提交。
 
 ## 規則與坑
 - 使用者要求：對話一律用繁體中文（程式碼、指令、路徑不翻）；沒被要求的修改／刪除先問；不外洩敏感資訊；明顯的後續要主動做。
