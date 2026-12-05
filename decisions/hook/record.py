@@ -323,6 +323,16 @@ def main():
     ev = p.get("hook_event_name")
     if not term or not SAFE.match(sid):
         return
+    try:   # 重開機後接回對話用：記錄「終端機 → session」（resume/track.py；任何錯誤都不能影響這個 hook）
+        import importlib.util
+        tp = os.path.expanduser("~/.local/share/herdr-decisions/resume/track.py")
+        if os.path.exists(tp):
+            spec = importlib.util.spec_from_file_location("herdr_resume_track", tp)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            mod.track(p, term)
+    except Exception:
+        pass
     base = {"sid": sid, "terminal": term, "cwd": p.get("cwd", ""), "ts": time.time()}
 
     if ev == "PreToolUse" and p.get("tool_name") == "AskUserQuestion":
