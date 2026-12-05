@@ -5,3 +5,6 @@
 *.tmp
 *.png
 *.error
+__pycache__/
+decisions/mod/gpui-kit.d.ts
+decisions/mod/jsconfig.json

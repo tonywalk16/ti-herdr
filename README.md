@@ -110,10 +110,10 @@ agent 提問 ──hook──> ~/.local/state/herdr-decisions/pending/<session>.
   - 搜尋：開啟跳轉面板。
   - `≡`：選單（`sidebar/menu/`）。列出空間／待決策／Files／Changes，旁邊帶提示（題數、藍點、agent 狀態點），選了會自動展開側欄再切過去
     （窄條裡看不了內容）；下面是搜尋／設定／新增機器；最下面是勾選項「移上去時暫時展開」。`≡` 右上角的點代表選單裡有事要看（待決策 > Changes > 空間）。
-  - 窄條最下面原本那一組（`»`、設定、新增機器）不需要了：左下角的設定列（`sidebar-footer`）不論展開或窄條都隱藏，設定／新增機器只在 `≡` 選單裡；內建的 `»` 由補丁拿掉。
+  - 窄條最下面原本那一組（`»`、設定、新增機器）不需要了：左下角的設定列（`sidebar-footer`）不論展開或窄條都隱藏，設定／新增機器只在 `≡` 選單裡；內建的 `»` 由補丁拿掉（`agents-custom`）。
   拖到窄條範圍（小於 160px）但還沒到最窄時，放開後約 0.5 秒會自動縮到最窄（44px）。
   收起來時如果停在待決策／Files／Changes，會自動切回空間（窄條只放得下空間列表）。
-- **空間分組**（補丁 `patches/rail.py` 改內建 `spaces` mod）：空間依「repo 的上一層資料夾」分組（例如 `…/is-dev/ai-team`、`…/is-dev/admin-ai` 同屬 `is-dev`；worktree 跟著主 checkout 的位置），
+- **空間分組**（`patches/rail.py` 補丁合成的 `spaces-custom`）：空間依「repo 的上一層資料夾」分組（例如 `…/is-dev/ai-team`、`…/is-dev/admin-ai` 同屬 `is-dev`；worktree 跟著主 checkout 的位置），
   每組一列上層標題（名稱、空間數、展開箭頭），底下的空間縮排。一個資料夾下不到兩個 repo 的，全部放進最後面的「其他」。
   - **折疊**：點標題（折疊記錄存在 localStorage `groups.folded`）。折疊後仍顯示目前所在的空間；組裡有空間需要你（blocked／done）時，標題帶一個點。
   - **別名**：在標題上按右鍵，標題變成輸入框，Enter 儲存、Esc 取消；留空或輸入資料夾原本的名字（「其他」則是「其他」）就是清除別名。「其他」也能改名，但不能拖曳，固定排最後。別名與順序存在 Herdr 的 `shared("space.groups")`。
@@ -122,10 +122,10 @@ agent 提問 ──hook──> ~/.local/state/herdr-decisions/pending/<session>.
     不想要就把 `spaces/main.js` 裡的 `ALPHA` 改成 `false`（組內維持原順序，分組與組的順序不變）。
   - 窄條模式不顯示標題、不能折疊，順序仍依分組排。
 - **頂部工具列版面**（`layouts/main-decisions-top.json`，`install.sh` 會一併裝上，不覆蓋原本的版面）：**完全沒有左側欄**，終端機佔滿全寬。切換版面：`ctrl-shift-l` 輪流切，或指令面板「切換版面」；`layout.switch {name:"main-decisions-top"}`。
-  - **第一列：space 列**（節點 `spacebar`，高 38px）：同一個 `spaces` mod，`patches/rail.py` 讓它偵測到版面有 `spacebar` 節點就畫成橫向——每一組是一個標題（折疊、拖曳排序、右鍵改別名，操作和側欄版一樣），後面接該組的 space 分頁（點一下切換、右鍵選單、有 agent 在等你會帶點），「＋」（新增空間）固定在最前面，不跟著捲動。
+  - **第一列：space 列**（節點 `spacebar`，高 38px）：同一個 `spaces` mod，補丁讓它偵測到版面有 `spacebar` 節點就畫成橫向——每一組是一個標題（折疊、拖曳排序、右鍵改別名，操作和側欄版一樣），後面接該組的 space 分頁（點一下切換、右鍵選單、有 agent 在等你會帶點），「＋」（新增空間）固定在最前面，不跟著捲動。
     太多放不下時橫向捲動，切到某個 space 會自動捲到看得見的位置。左右留白和第二列一樣是 10px；只有在 macOS、沒有標題列、非全螢幕時，左邊才多留位置給視窗的紅黃綠按鈕（規則和內建 tabs mod 的 `lightsPadding` 相同）。折疊、別名、組順序與側欄版共用同一份設定。
   - **第二列：分頁列切成左右各一半**（節點 `tabrow`）：左半是 tab（內建 `tabs`），右半是工具區（節點 `tools`，內容是 `sidebar-tabs` mod——它偵測到版面有 `tools` 節點就畫成工具區，不畫成側欄頁籤列）：
-    搜尋、**Agents▾**、**待決策▾**（有題目時帶題數）、**Files▾**、**Changes▾**（有未看過的異動時帶藍點）、≡、最右邊的「＋」（新增 tab，開的是和原本分頁列「＋」同一個選單；`patches/rail.py` 讓 tabs mod 在這個版面不再畫自己的「＋」）。
+    搜尋、**Agents▾**、**待決策▾**（有題目時帶題數）、**Files▾**、**Changes▾**（有未看過的異動時帶藍點）、≡、最右邊的「＋」（新增 tab，開的是和原本分頁列「＋」同一個選單；補丁讓 tabs 在這個版面不再畫自己的「＋」）。
     每個「▾」都彈出一個面板（對齊視窗右上角、工具區下方，同一時間只有一個）（`openOverlay` popup，直接重用原本的 agents／decisions／files／changes mod），點外面就收回。≡ 是搜尋／設定／新增機器／瀏覽器（`sidebar-menu` 的 `tnb` 模式，不含側欄頁籤與「暫時展開」）。
   - **快捷鍵照舊**：`keys.json` 綁的 `sidebar-tabs.go:<頁籤>`（`ctrl-alt-1…4`）、`sidebar-tabs.next`／`prev`（`ctrl-alt-左右`、`ctrl-alt-[ ]`）在這個版面改成開對應的面板（和點按鈕開的同一種彈出面板，固定對齊視窗右上角、工具區下方；next／prev 從上一次開的接著輪）。同一時間只會有一個面板：開新的之前先關掉上一個，所以連按快捷鍵不會疊起來。
     因為指令是 `sidebar-tabs` 收的，所以工具區一定要用 `sidebar-tabs` 這個 mod，不能換成別的名字。
@@ -141,9 +141,12 @@ agent 提問 ──hook──> ~/.local/state/herdr-decisions/pending/<session>.
 - **新增空間（專案）**：Spaces 標題列的 `＋` 會開「新增空間」視窗（`sidebar/space-add`，裝成 mod `space-add`），不再只用目前聚焦的資料夾。
   清單自動推薦：① 在 Claude Code 用過的資料夾（讀 `~/.claude/projects` 各 session 的 `cwd`，依最近使用排序）② `~/Documents/works/code` 底下的 git 專案（深度 4，路徑改 `main.js` 的 `WORK_ROOT`）。
   已經開著的空間不列；`/private`、`/tmp`、agent-workspaces、scratchpad 之類的暫存路徑會略過。可勾選多個、「全選最近用過」，也可貼路徑按 Enter 加入；按「新增 N 個空間」每個資料夾開一個空間（名稱用資料夾名，最後一個會被切過去）。
-- **補丁 `patches/rail.py`**（改 Herdr 內建 mod，要手動套用）：窄條裡空間格子、agent 格子的滑鼠提示（名稱，和展開時那一列的文字一致），
-  拿掉窄條最下面內建的 `»`，把 Spaces 的 `＋` 改成開「新增空間」視窗，並在展開時頂端列（Herdr／搜尋／收合）的搜尋與收合之間加上 `≡`（同一個選單）。`python3 -I patches/rail.py` 套用（可重複執行），`--revert` 還原；備份在 `~/.local/share/herdr-decisions/builtin-backup/`。
-  Herdr 更新後內建 mod 會被換回原版，蓋掉的話再套用一次。
+- **內建 mod 的修改：`patches/rail.py` 只是補丁定義，由 `patches/synth.py` 合成副本**。Herdr 的內建 mod 是唯讀的，**每次啟動**都整份換回原版（自己改過的會被搬成 `<名稱>-edited`）；官方做法是複製成自己的 mod、版面指向副本。
+  所以 `spaces`、`tabs`、`agents`、`workspace-chrome`、`new-menu` 五個各有一份 `<名稱>-custom` 副本（原廠檔 + 補丁：空間分組與頂部 space 列、窄條滑鼠提示、拿掉 `»`、Spaces 的 `＋` 開「新增空間」、`≡` 選單、`＋` 選單的 Browser…），兩個版面檔與 `sidebar-tabs` 的 `content.mod` 都指向副本。圖檔仍由原廠目錄提供，不複製。
+  **承接上游更新**：`synth.py` 記住上次合成用的原廠檔（`~/.local/share/herdr-decisions/bases/`）；原廠檔變了就做三方合併（基底＝上次原廠、我方＝副本、對方＝新原廠，`git merge-file`），乾淨且 `herdr-app check` 通過才換上去（合併前的副本存在 `clone-prev/`，`--rollback` 可退回；換上去後出現新錯誤會自動退回）。
+  與我們的修改衝突時**不動副本**，帶標記的結果放 `conflicts/<名稱>.js`。原廠版面、新 mod、版本有變時寫摘要到 `upstream-digest/`（我們的版面是複製出來的，不會自動跟上，由人決定要不要採用）。改補丁請改 `rail.py` 再重新合成，不要直接改副本。
+  **守護**：`sh patches/install-guard.sh` 裝 LaunchAgent `local.herdr.ensure-patches`（登入、每 5 分鐘、mod／版面檔變動時執行 `ensure.sh`）：跑 `synth.py`，有合併／衝突／失敗／新內容才通知（同一個狀態只通知一次，紀錄 `~/.local/state/herdr-decisions/ensure.log`）；順便把不要的出廠版面 `win98` 移到 `disabled-layouts/`（`ctrl-shift-l` 不會輪到它；沒刪除，更新放回來就再移開）。卸載：`--remove`。
+  限制：副本不會自動套用上游對這五個 mod 的修正以外的改動——合併只處理文字衝突，語意上是否還對要看 `herdr-app status` 與實際畫面。
 - 安裝：`sh install.sh --layout`（會先備份現有版面到 `~/.local/share/herdr-decisions/`）。不加 `--layout` 不會動版面。
 - 還原：備份檔 `layout-main-decisions.json.bak-<時間>`；或 `ctrl-alt-shift-escape` 回到預設版面。
 - 注意：官方文件寫 stack 的 `header` 可以是字串 `"tabs"`，實際解析器要的是結構（`{"content": ...}`），文件與實作不一致。
@@ -185,6 +188,20 @@ Herdr 的 mod 沒有內嵌網頁檢視，也不能把別的程式的視窗塞進
 - **Google 登入**：headless＋遠端除錯會被 Google 判為自動化瀏覽器而擋掉。要登入請用外開視窗；或自己用有視窗的 Chrome 開同一個 profile 登入一次再關掉（不保證沿用）。不做偽裝瀏覽器身分的繞法。
 - 網址只開 http(s)；沒寫通訊協定的補 `https://`（localhost、IP 補 `http://`），`file:`、`javascript:` 一律拒絕。用 Chromium 優先，沒有就 Google Chrome。
 
+### 重開機後接回 Claude 對話（`resume/`）
+Herdr 對重開機後遺失的終端機只會開一個最後資料夾的空 shell，**不會重跑原本的指令**。`resume/` 補上這一段：
+- `track.py`：由 `decisions/hook/record.py`（已掛在 Stop／UserPromptSubmit／SessionEnd，所有 Claude session 都會觸發，所以不用動 `~/.claude/settings.json`）呼叫，記錄「終端機 → session id／資料夾／transcript」到 `~/.local/state/herdr-resume/sessions.json`。用 `/exit` 正常離開（`SessionEnd` 的 reason 是 `prompt_input_exit`／`logout`）才刪紀錄；被關機殺掉的留著。
+- `restore.py`：LaunchAgent `local.herdr.resume-sessions` 登入時和每 60 秒執行。「有紀錄、終端機現在是空 shell（zsh/bash/fish/sh）、紀錄不是剛剛才動過」就送 `cd <session 當初的資料夾> && claude --resume <id>`（資料夾讀自 transcript，因為 `--resume` 只找得到當初啟動資料夾底下的 session）。每個 session 只嘗試一次、一次最多 20 個、間隔 4 秒；終端機在跑別的程式（vim、Claude）不碰；超過 14 天的紀錄清掉。紀錄／紀錄檔：`~/.local/state/herdr-resume/restore.log`。
+- 安裝：`sh resume/install.sh`（會把新版 `record.py` 一併裝到 `~/.local/share/herdr-decisions/`）；卸載 `--remove`。
+- 已驗證：假 `hc` 測各判斷情境（該送、不該送、只送一次、`/exit` 刪、被殺不刪）全過；真實 `hc` 對拋棄式終端機送出並執行；**沒有真的重開機實測**。限制：只接回 Claude（Codex 等沒記）；若某終端機重開機後使用者已先在 shell 打字，會被插入。
+
+### 遠端連線（`remote/`，Tailscale）
+Herdr 的遠端是經 ssh 連進來（`hc machine add`、`ssh box hc connect`；Herdr 手機 app 也是），前提是這台能被 ssh。Remote Login 預設關閉、開啟需要 sudo，所以**由你執行**：
+- `sudo sh remote/enable-remote-ssh.sh`：先補主機金鑰（`ssh-keygen -A`；全新的 macOS 沒有，缺了 `sshd -t` 會失敗），寫 `/etc/ssh/sshd_config.d/050-herdr-remote.conf`（只允許你的帳號、只從 tailnet 網段 `100.64.0.0/10`、只能金鑰、關密碼與 keyboard-interactive、不許 root），`sshd -t` 檢查，再開 Remote Login（`systemsetup` 沒權限就到 系統設定 > 一般 > 共享 > 遠端登入 手動開）。`--off` 關閉並移除。22 埠對所有網卡監聽，非 tailnet 來源由 `AllowUsers` 拒絕。
+- 金鑰：Herdr 手機 app 會給一串指令，貼到這台終端機就會把它的公鑰加進 `~/.ssh/authorized_keys`；其他裝置用 `sh remote/add-client-key.sh "<公鑰那一整行>"`（驗格式、拒絕私鑰、不重複）。撤銷＝刪掉 `authorized_keys` 裡那一行。
+- 連線：`ssh <帳號>@ti-air`（MagicDNS），然後 `hc attach` 或 `hc ls`。非互動 ssh 的 PATH 已含 `~/.local/bin`（`~/.zshenv`），`hc` 找得到。已驗證：手機（Herdr app）從 tailnet 位址連進來。
+- 注意：筆電蓋上蓋子或睡眠就連不上（需另行設定不睡眠）。
+
 ### 快捷鍵
 
 `docs/keys.json.current` 是目前 `~/.config/herdr-app/keys.json` 的副本。對照表、查證依據與未對進去的項目見
@@ -210,7 +227,7 @@ Herdr 的 mod 沒有內嵌網頁檢視，也不能把別的程式的視窗塞進
 
 - 例外：`surface` 是衍生值 `#1f1f1f`（介於 sidebar 與 secondary，讓卡片與側欄分得出層次）；`idle` `#a1a1a1`、`unknown` `#737373` 是我選的。
 - 終端機 16 色（`ansi`）：Orca 的色盤在程式碼裡找不到，沿用 Herdr 內建 `atom-one-dark`，所以終端裡程式輸出的顏色不變。
-- 套用：`herdr-app do app.theme --name orca-dark`（寫在 `layouts/.state/main-decisions.json`，重啟後仍有效，不改版面檔）。
+- 套用：全域設在 `settings.json` 的 `"theme": {"light":"paper","dark":"orca-dark"}`（沒指定主題的版面 `main`、`main-decisions`、`main-decisions-top` 都跟著，所以各版面一致）。官方的主題選單／`app.theme` 只改「目前版面」，會讓版面各自不同，要換主題請改 `settings.json`。`terminals` 版面有自己寫死的配色（Herdr 出廠、唯讀），不跟。
 - 還原：`herdr-app do app.theme --name graphite`（Herdr 內建預設）。
 - 已驗證：套用前後取樣截圖，側欄 `#171717`、終端機 `#0a0a0a`、選中列 `#404040`，與上表一致。
 
@@ -222,6 +239,8 @@ python3 -I decisions/hook/wire_hooks.py          # 預覽要加哪些 hook（不
 sh install.sh --hooks    # 接上 hook（先備份 settings.json，只新增，不動既有的 hook）
 sh install.sh --unhook   # 還原：只移除我們加的 hook
 ```
+
+版面指向 `-custom` 副本，所以其餘三個要先裝守護（它會合成副本）：`sh patches/install-guard.sh`（內建 mod 副本與承接更新）、`sh resume/install.sh`（重開機接回對話）、`sudo sh remote/enable-remote-ssh.sh`（遠端 ssh）。各自的 `--remove`／`--off` 可還原。
 
 還原 mod：原版備份在 `~/.local/share/herdr-decisions/main.js.orig-20261204`。
 Herdr 介面改壞時，`ctrl-alt-shift-escape` 可以回到預設版面。
