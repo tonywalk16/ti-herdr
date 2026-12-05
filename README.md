@@ -200,7 +200,7 @@ Herdr 的遠端是經 ssh 連進來（`hc machine add`、`ssh box hc connect`；
 - `sudo sh remote/enable-remote-ssh.sh`：先補主機金鑰（`ssh-keygen -A`；全新的 macOS 沒有，缺了 `sshd -t` 會失敗），寫 `/etc/ssh/sshd_config.d/050-herdr-remote.conf`（只允許你的帳號、只從 tailnet 網段 `100.64.0.0/10`、只能金鑰、關密碼與 keyboard-interactive、不許 root），`sshd -t` 檢查，再開 Remote Login（`systemsetup` 沒權限就到 系統設定 > 一般 > 共享 > 遠端登入 手動開）。`--off` 關閉並移除。22 埠對所有網卡監聽，非 tailnet 來源由 `AllowUsers` 拒絕。
 - 金鑰：Herdr 手機 app 會給一串指令，貼到這台終端機就會把它的公鑰加進 `~/.ssh/authorized_keys`；其他裝置用 `sh remote/add-client-key.sh "<公鑰那一整行>"`（驗格式、拒絕私鑰、不重複）。撤銷＝刪掉 `authorized_keys` 裡那一行。
 - 連線：`ssh <帳號>@ti-air`（MagicDNS），然後 `hc attach` 或 `hc ls`。非互動 ssh 的 PATH 已含 `~/.local/bin`（`~/.zshenv`），`hc` 找得到。已驗證：手機（Herdr app）從 tailnet 位址連進來。
-- 注意：筆電蓋上蓋子或睡眠就連不上（需另行設定不睡眠）。
+- 不睡眠：閒置睡眠已是 `sleep 0`；蓋上蓋子要另外在自己的終端機執行 `sudo pmset -a disablesleep 1`（`pmset -g` 出現 `SleepDisabled 1` 即生效，不分電源、重開機仍有效）。還原 `sudo pmset -a disablesleep 0`。不要放進包包（散熱）、長時間使用請插電。
 
 ### 快捷鍵
 

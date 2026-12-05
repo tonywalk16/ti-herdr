@@ -20,7 +20,7 @@
 - 做法重點與限制都寫在 `README.md`；內建 mod 的補丁定義在 `patches/rail.py`，由 `patches/synth.py` 合成 `-custom` 副本、版面指向副本；Herdr 每次啟動都會把內建 mod 換回原版，所以**不要直接改內建 mod**，也不用「更新後重跑補丁」。守護 LaunchAgent 負責承接上游更新（見 README「內建 mod 的修改」）。
 
 ## 還在懸而未決
-- 遠端連線已開通並由手機（Herdr app）實測連進來；剩下的是睡眠就連不上，要不要設定不睡眠請問使用者。
+- 遠端連線已開通並由手機（Herdr app）實測連進來；已設定蓋上蓋子也不睡眠（`pmset disablesleep 1`，見 README）；尚未實際蓋上蓋子測過連線是否不斷。
 - **重開機接回 Claude 對話（`resume/`）還沒真的重開機實測**：邏輯與真實 `hc send` 都測過，下次重開機後看 `~/.local/state/herdr-resume/restore.log` 與是否真的接回。
 - Tailscale 設定裡有一個 **Funnel**（`https://ti-air.tail64144d.ts.net:10000` → 本機 8794、`/a2a` → 9901）是對整個網際網路公開的，與 Herdr 無關、我沒動；使用者已決定保留（2026-12-05），不要再問、不要動。
 - 守護的「合併失敗自動退回」「通知」兩條路徑只在隔離目錄測過（`merged`／`conflict`／`fail`／`digest` 都有），沒有在真實的 Herdr 更新上跑過。
