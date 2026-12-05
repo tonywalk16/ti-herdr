@@ -15,12 +15,12 @@
 
 | Orca（macOS） | 功能 | Herdr 綁定 | 備註 |
 |---|---|---|---|
-| Cmd-J | 跳轉面板（worktree / tab / 最近） | `cmd-j` → `mod.open:picker` | picker 是「跳到 tab，需要你處理的排最前面」 |
+| Cmd-J | 跳轉面板（worktree / tab / 最近） | `cmd-j` → `mod.open:tab-overview` | 我們的「全部 Tab」清單（不折疊、看得出各 tab 在做什麼）；原本的 picker 在 `cmd-p` |
 | Cmd-1…9 | 選 worktree | `cmd-N` → `space.select:N` | **Herdr 原本是 tab**，已對調 |
 | Ctrl-1…9 | 選 tab | `ctrl-N` → `tab.select:N` | **Herdr 原本是 space**，已對調 |
 | Cmd-Shift-↑ / ↓ | 上 / 下一個 worktree | `space.prev` / `space.next` | |
 | Cmd-Alt-[ / ] | 上 / 下一個 tab（同類型） | `tab.prev` / `tab.next` | Herdr 原本是 space 切換 |
-| Cmd-Shift-[ / ] | 上 / 下一個 tab（全部類型） | `tab.prev` / `tab.next` | Herdr 原本就有 |
+| Cmd-Shift-[ / ] | 上 / 下一個 tab（全部類型） | `tabs-custom.prev` / `tabs-custom.next` | 在第二列所有空間的 tab 上輪替（Herdr 原本只在目前空間） |
 | Ctrl-PageUp / Down | 上 / 下一個終端機 tab | `tab.prev` / `tab.next` | |
 | Cmd-R | 重新命名 tab | `tab.rename` | Herdr 另有 f2 |
 | Cmd-Alt-R | 重新命名 worktree | `space.rename` | Herdr 另有 shift-f2 |

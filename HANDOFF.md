@@ -12,6 +12,7 @@
 5. 終端機右鍵選單可複製 Claude Code session 名稱／ID。
 6. 瀏覽器入口（見 README「browser」）：一個入口自動分流——本機（localhost 等）開內嵌 tab（headless Chrome 截圖串流，mod 與 helper 之間用持續的 TCP 連線），其他網址用使用者平常的 Chrome；不是網址就 Google 搜尋。`＋`、`≡` 選單與指令面板都有入口。使用者評估過內嵌 tab 的使用水準不夠好（延遲、輸入法、登入），所以只留給 localhost 與文件。並排功能做了但預設關閉（使用者覺得並排後畫面太小）：`DOCK.side` 在 `browser/main.js` 與 `link.js`，預設 `none`，改 `right`／`left` 即啟用，實作 `browser/open-chrome.sh`，已實測。
 7. 待決策：同題自動收斂（`record.py` 的 `same_question`）、選項標「（建議）」會凸顯。
+8. 全部 Tab：`cmd-j` 清單（`overview/`）；第二列混合所有空間的 tab（空間第一個 shell 當錨點隱藏、最後一個 tab 不畫 ✕、`cmd-w` 先確認）。使用者用過說 ok（見 README「全部 Tab」）。
 
 ## 目前狀態（2026-12-05 重新確認）
 - 以上全部已實作、已提交並推到 `origin/main`（最新提交見 `git log`）。
@@ -33,6 +34,7 @@
 
 ## 規則與坑
 - 使用者要求：對話一律用繁體中文（程式碼、指令、路徑不翻）；沒被要求的修改／刪除先問；不外洩敏感資訊；明顯的後續要主動做。
+- 改內建 mod 的補丁（`patches/rail.py`）後跑 `sh patches/install-guard.sh`，synth 會依基底重建沒被手動改過的副本；兩個補丁改到同一行時，後面的會「套不上」而副本不動（要把它們寫在同一段）。
 - 改 mod 檔請用原地寫入（`cat 來源 > 目的`），Herdr 才會熱重載；`herdr-app check <mod 路徑>` 只檢查語法，執行期錯誤要看 `herdr-app status`。
 - 版面檔 `layouts/.state/` 不要手改；窄條判斷是側欄 < 160px。
 - 向使用者提問時：寫成條列選項；要重問同一件事就加 `（同 Q-xxxx）`，不需要的題目寫 `Q-xxxx 已解決`（訊息最後 12 行內）。

@@ -144,7 +144,7 @@ agent 提問 ──hook──> ~/.local/state/herdr-decisions/pending/<session>.
 - **內建 mod 的修改：`patches/rail.py` 只是補丁定義，由 `patches/synth.py` 合成副本**。Herdr 的內建 mod 是唯讀的，**每次啟動**都整份換回原版（自己改過的會被搬成 `<名稱>-edited`）；官方做法是複製成自己的 mod、版面指向副本。
   所以 `spaces`、`tabs`、`agents`、`workspace-chrome`、`new-menu` 五個各有一份 `<名稱>-custom` 副本（原廠檔 + 補丁：空間分組與頂部 space 列、窄條滑鼠提示、拿掉 `»`、Spaces 的 `＋` 開「新增空間」、`≡` 選單、`＋` 選單的 Browser…），兩個版面檔與 `sidebar-tabs` 的 `content.mod` 都指向副本。圖檔仍由原廠目錄提供，不複製。
   **承接上游更新**：`synth.py` 記住上次合成用的原廠檔（`~/.local/share/herdr-decisions/bases/`）；原廠檔變了就做三方合併（基底＝上次原廠、我方＝副本、對方＝新原廠，`git merge-file`），乾淨且 `herdr-app check` 通過才換上去（合併前的副本存在 `clone-prev/`，`--rollback` 可退回；換上去後出現新錯誤會自動退回）。
-  與我們的修改衝突時**不動副本**，帶標記的結果放 `conflicts/<名稱>.js`。原廠版面、新 mod、版本有變時寫摘要到 `upstream-digest/`（我們的版面是複製出來的，不會自動跟上，由人決定要不要採用）。改補丁請改 `rail.py` 再重新合成，不要直接改副本。
+  與我們的修改衝突時**不動副本**，帶標記的結果放 `conflicts/<名稱>.js`。原廠版面、新 mod、版本有變時寫摘要到 `upstream-digest/`（我們的版面是複製出來的，不會自動跟上，由人決定要不要採用）。改補丁請改 `rail.py`，再跑一次 `sh patches/install-guard.sh`（裝新版並立刻合成）：副本沒被手動改過就依基底自動重建（舊副本存 `clone-prev/`），被手動改過就不動並回報 conflict；不要直接改副本。
   **守護**：`sh patches/install-guard.sh` 裝 LaunchAgent `local.herdr.ensure-patches`（登入、每 5 分鐘、mod／版面檔變動時執行 `ensure.sh`）：跑 `synth.py`，有合併／衝突／失敗／新內容才通知（同一個狀態只通知一次，紀錄 `~/.local/state/herdr-decisions/ensure.log`）；順便把不要的出廠版面 `win98` 移到 `disabled-layouts/`（`ctrl-shift-l` 不會輪到它；沒刪除，更新放回來就再移開）。卸載：`--remove`。
   限制：副本不會自動套用上游對這五個 mod 的修正以外的改動——合併只處理文字衝突，語意上是否還對要看 `herdr-app status` 與實際畫面。
 - 安裝：`sh install.sh --layout`（會先備份現有版面到 `~/.local/share/herdr-decisions/`）。不加 `--layout` 不會動版面。
@@ -202,11 +202,18 @@ Herdr 的遠端是經 ssh 連進來（`hc machine add`、`ssh box hc connect`；
 - 連線：`ssh <帳號>@ti-air`（MagicDNS），然後 `hc attach` 或 `hc ls`。非互動 ssh 的 PATH 已含 `~/.local/bin`（`~/.zshenv`），`hc` 找得到。已驗證：手機（Herdr app）從 tailnet 位址連進來。
 - 不睡眠：閒置睡眠已是 `sleep 0`；蓋上蓋子要另外在自己的終端機執行 `sudo pmset -a disablesleep 1`（`pmset -g` 出現 `SleepDisabled 1` 即生效，不分電源、重開機仍有效）。還原 `sudo pmset -a disablesleep 0`。不要放進包包（散熱）、長時間使用請插電。
 
+### 全部 Tab（`overview/`，mod `tab-overview`）
+所有空間的所有 tab 一張清單，一行一個：空間（同色點）、狀態圖示、tab 標題、分支（資料夾與空間名稱不同才顯示資料夾）、程式。標題規則同第二列：沒取名的 tab 跟著 agent 的即時標題，取了名的保持原名；純 shell 只能顯示 `Terminal`（Herdr 沒提供更多資料，想看得出用途就用 `tab.rename` 取名）。不折疊安靜的空間（Herdr 內建的 `cmd-p` picker 會折，且只顯示編號）。
+- 鍵盤：`cmd-j` 開啟；打字過濾（空間、標題、資料夾、程式、分支）；`↑/↓` 或 `ctrl-n/ctrl-p` 選；`Enter` 前往；`Esc` 關閉；開啟時停在目前的 tab。`cmd-p` 仍是原本的 picker。
+- 是我們自己的 mod（不是內建複本），Herdr 更新不會動它；`install.sh` 會安裝。
+- **第二列（tab 列）也是混合的**（`rail.py` 的 `p_tabs_mix`，合成進 `tabs-custom`）：顯示所有空間的所有 tab，每個前面有專案色點與專案名；空間至少要有一個 tab 才存在，所以**空間第一次被看到時的第一個 tab 當「錨點」**（記在 tabs mod 的 localStorage `anchors`：空間 id → tab id，之後拖動位置也不會換人；錨點被關掉就沒有錨點，不會把別的 tab 升格）：錨點若只是一般 shell（沒取名、沒有 agent）就不列出（選中時例外），跑 agent 或取過名則照列；你後來開的 tab 才會列出，所以關掉列上的 tab 不會連空間一起關。有 agent 或取過名的 tab 顯示圖示與標題，一般 shell 只留色點＋專案名；目前的 tab 捲到可見處；點哪個就跳到哪個（跨空間）。滾輪與 `ctrl-tab` / `ctrl-shift-tab`、`cmd-shift-[` / `]`（`keys.json` 綁 `tabs-custom.next` / `tabs-custom.prev`）在整列上輪替；拖曳排序只在同一空間內有效；`cmd-w`（`keys.json` 綁 `tabs-custom.close`）：空間的最後一個 tab 先跳確認「關閉空間『xxx』？」（Herdr 內建的 `confirm` 對話框，Enter 才執行），其餘 tab 照常直接關；空間的**最後一個 tab 不畫 ✕**（Herdr 規則：關掉最後一個 tab 會連空間一起關，混合列上容易誤關整個專案）；`ctrl-1~9`、`cmd-alt-[` / `]`、`ctrl-pagedown/up` 等仍是 Herdr 原本的「目前空間」行為。
+- 已驗證：載入檢查與截圖（清單、混合列、錨點、拖動位置不換人、新開的 tab 會列出）；`tabs-custom.next/prev` 用指令測過單步與頭尾循環；`cmd-w` 的確認對話框用指令觸發、取消後空間仍在。使用者實際用過，說「現在這樣 ok」（2026-12-05）。`cmd-[` / `]` 是 Herdr 原本的 `agent.prev/next`（跨專案、只走有 agent 的 tab），沒改。
+
 ### 快捷鍵
 
 `docs/keys.json.current` 是目前 `~/.config/herdr-app/keys.json` 的副本。對照表、查證依據與未對進去的項目見
 [`docs/orca-keymap.md`](docs/orca-keymap.md)。依據是 Orca `v1.4.287` 原始碼加上本機設定檔，不是官方文件
-（文件與原始碼不一致，例如分割是 `Cmd-D` 不是 `Cmd-\`）。重點：`cmd-j` 跳轉面板、`cmd+數字` 切 worktree、
+（文件與原始碼不一致，例如分割是 `Cmd-D` 不是 `Cmd-\`）。重點：`cmd-j` 開「全部 Tab」清單（見上；原本的 picker 在 `cmd-p`）、`cmd+數字` 切 worktree、
 `ctrl+數字` 切 tab（與 Herdr 原本相反，已對調）、`cmd-k` 清除終端機。
 
 ### themes/orca-dark.json：Orca 官方深色配色
