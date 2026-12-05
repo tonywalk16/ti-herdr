@@ -22,7 +22,7 @@
 ## 還在懸而未決
 - 遠端連線已開通並由手機（Herdr app）實測連進來；剩下的是睡眠就連不上，要不要設定不睡眠請問使用者。
 - **重開機接回 Claude 對話（`resume/`）還沒真的重開機實測**：邏輯與真實 `hc send` 都測過，下次重開機後看 `~/.local/state/herdr-resume/restore.log` 與是否真的接回。
-- Tailscale 設定裡有一個 **Funnel**（`https://ti-air.tail64144d.ts.net:10000` → 本機 8794、`/a2a` → 9901）是對整個網際網路公開的，與 Herdr 無關、我沒動；要不要保留請使用者確認。
+- Tailscale 設定裡有一個 **Funnel**（`https://ti-air.tail64144d.ts.net:10000` → 本機 8794、`/a2a` → 9901）是對整個網際網路公開的，與 Herdr 無關、我沒動；使用者已決定保留（2026-12-05），不要再問、不要動。
 - 守護的「合併失敗自動退回」「通知」兩條路徑只在隔離目錄測過（`merged`／`conflict`／`fail`／`digest` 都有），沒有在真實的 Herdr 更新上跑過。
 - `ctrl-alt-←/→` 按了沒反應（指令 `herdr-app do sidebar-tabs.next` 是通的，推測按鍵被系統攔走）；可用的是 `ctrl-alt-]` / `ctrl-alt-[`。綁定還留著，要不要從 `keys.json` 刪請問使用者。
 - `cmd-l`（`layout.toggle:panel`）指向已移除的面板，沒作用；要改綁別的（例如聚焦瀏覽器 tab 網址列）或刪除請問使用者。
