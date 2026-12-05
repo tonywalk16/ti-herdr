@@ -208,7 +208,32 @@ def sync_one(name, st):
             rec["clone"] = sha(out)
         return "created", "副本不見了，已依基底重建"
     if h == rec["base"]:
-        return "ok", "原廠檔沒變"
+        # 原廠檔沒變，但補丁定義（rail.py）可能改了：副本沒被手動改過就依基底重建
+        try:
+            want = rename_refs(patch(name, read(base_path(name, rec["base"]))))
+        except ValueError as e:
+            return "fail", f"補丁定義有變但套不上基底（副本沒動）：{e}"
+        have = read(clone_main)
+        if want == have:
+            return "ok", "原廠檔沒變"
+        if sha(have) != rec.get("clone"):
+            return "conflict", f"補丁定義有變，但 {name}{SUFFIX} 被手動改過所以沒動；要強制依補丁重建就刪掉 {clone_dir} 再跑一次"
+        if DRY:
+            return "merged", "會依新的補丁定義重建副本"
+        ok, msg = check_loads(name, want, mod_json)
+        if not ok:
+            return "fail", f"依新補丁重建的副本載入檢查失敗（副本沒動）：{msg}"
+        os.makedirs(PREV, exist_ok=True)
+        shutil.copy2(clone_main, os.path.join(PREV, f"{name}.js"))
+        before = status_errors()
+        write_inplace(clone_main, want)
+        write_inplace(os.path.join(clone_dir, "mod.json"), mod_json)
+        time.sleep(2.5)
+        if len(status_errors()) > len(before):
+            write_inplace(clone_main, have)
+            return "fail", "依新補丁重建後 herdr-app status 出現新錯誤，已退回"
+        rec["clone"] = sha(want)
+        return "merged", f"補丁定義有變，已依基底重建副本（舊副本存在 {PREV}/{name}.js）"
 
     # 上游改了：三方合併
     base_text = read(base_path(name, rec["base"]))
