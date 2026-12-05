@@ -80,6 +80,13 @@ if [ "${1:-}" = "--layout" ]; then
   echo "已安裝版面（舊版備份在 ${SHARE}/layout-main-decisions.json.bak-${TS}）"
 fi
 
+# 全部 Tab：所有空間的所有 tab 一張清單（cmd-j 開啟；cmd-p 仍是 Herdr 原本的 picker）
+OVERVIEW="$HOME/.config/herdr-app/mods/tab-overview"
+mkdir -p "$OVERVIEW"
+install -m 644 "$HERE/overview/main.js" "$OVERVIEW/main.js"
+install -m 644 "$HERE/overview/mod.json" "$OVERVIEW/mod.json"
+herdr-app check "$OVERVIEW"
+
 # 主題檔（只放進 themes/；全域套用寫在 settings.json 的 theme，見 README）
 mkdir -p "$HOME/.config/herdr-app/themes"
 install -m 644 "$HERE/themes/orca-dark.json" "$HOME/.config/herdr-app/themes/orca-dark.json"
