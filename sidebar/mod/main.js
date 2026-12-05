@@ -214,7 +214,7 @@ export default class SidebarTabs extends View {
       .child(btn("tt-changes", "Changes", open("changes"), this.changed ? dot(t.accent) : null))
       .child(icon("tt-menu", div().text_size(15).text_color(t.foreground).child("≡"), "選單",
         () => openOverlay({ mod: "sidebar-menu", kind: "popup", width: 190, props: { tnb: true } })))
-      .child(icon("tt-new", div().text_size(16).text_color(t.muted).child("+"), "新增 tab", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 })));
+      .child(icon("tt-new", div().text_size(16).text_color(t.muted).child("+"), "新增 tab", () => openOverlay({ mod: "new-menu-custom", kind: "popup", width: 250, height: 512 })));
   }
 
   render() {

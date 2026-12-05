@@ -14,7 +14,7 @@
           "id": "spacebar",
           "type": "block",
           "content": {
-            "mod": "spaces"
+            "mod": "spaces-custom"
           },
           "size": {
             "px": 38
@@ -30,7 +30,7 @@
               "id": "tabs",
               "type": "block",
               "content": {
-                "mod": "tabs"
+                "mod": "tabs-custom"
               },
               "size": {
                 "weight": 1

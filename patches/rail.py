@@ -410,4 +410,11 @@ def main():
             print(f"{name}：沒有變化")
 
 
-main()
+if __name__ == "__main__":
+    # 舊做法（直接改 Herdr 內建 mod）每次 Herdr 啟動都會被搬到 <名稱>-edited 並還原，所以不再預設執行。
+    # 現在的做法是 synth.py：由原廠檔 + 這裡的補丁合成「<名稱>-custom」副本，版面指向副本。
+    if "--legacy-inplace" in sys.argv or "--revert" in sys.argv:
+        main()
+    else:
+        print("rail.py 現在只是補丁定義（給 synth.py 匯入用）。請改用：python3 -I patches/synth.py")
+        print("（要用舊的原地補丁：加 --legacy-inplace；會被 Herdr 搬到 -edited，不建議）")

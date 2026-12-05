@@ -37,7 +37,7 @@ install -m 644 "$HERE/sidebar/menu/main.js" "$MENU/main.js"
 install -m 644 "$HERE/sidebar/menu/mod.json" "$MENU/mod.json"
 herdr-app check "$MENU"
 
-# 新增空間視窗（推薦資料夾、批量勾選）；Spaces 標題列的 ＋ 由 patches/rail.py 改成開它
+# 新增空間視窗（推薦資料夾、批量勾選）；Spaces 標題列的 ＋ 由 spaces-custom（patches/rail.py 的補丁）改成開它
 SPACEADD="$HOME/.config/herdr-app/mods/space-add"
 mkdir -p "$SPACEADD"
 install -m 644 "$HERE/sidebar/space-add/main.js" "$SPACEADD/main.js"
@@ -80,7 +80,7 @@ if [ "${1:-}" = "--layout" ]; then
   echo "已安裝版面（舊版備份在 ${SHARE}/layout-main-decisions.json.bak-${TS}）"
 fi
 
-# 主題檔（只放進 themes/，不會自動套用；套用用：herdr-app do app.theme --name orca-dark）
+# 主題檔（只放進 themes/；全域套用寫在 settings.json 的 theme，見 README）
 mkdir -p "$HOME/.config/herdr-app/themes"
 install -m 644 "$HERE/themes/orca-dark.json" "$HOME/.config/herdr-app/themes/orca-dark.json"
 

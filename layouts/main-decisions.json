@@ -14,7 +14,7 @@
           "id": "brand",
           "type": "block",
           "content": {
-            "mod": "workspace-chrome"
+            "mod": "workspace-chrome-custom"
           },
           "size": {
             "px": 46
@@ -43,7 +43,7 @@
                   "id": "spaces",
                   "type": "block",
                   "content": {
-                    "mod": "spaces"
+                    "mod": "spaces-custom"
                   },
                   "size": {
                     "weight": 1
@@ -54,7 +54,7 @@
                   "id": "agents",
                   "type": "block",
                   "content": {
-                    "mod": "agents"
+                    "mod": "agents-custom"
                   },
                   "size": {
                     "weight": 1
@@ -101,7 +101,7 @@
           "id": "sidebar-footer",
           "type": "block",
           "content": {
-            "mod": "workspace-chrome",
+            "mod": "workspace-chrome-custom",
             "props": {
               "footer": true
             }
@@ -128,7 +128,7 @@
           "id": "tabs",
           "type": "block",
           "content": {
-            "mod": "tabs"
+            "mod": "tabs-custom"
           },
           "size": {
             "px": 42
