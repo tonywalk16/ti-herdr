@@ -382,7 +382,133 @@ def p_tabs(t):
     return t.replace(old, new)
 
 
-PATCHES["tabs"] = p_tabs
+def p_tabs_mix(t):
+    """tabs：第二列顯示「所有空間的所有 tab」混在一起，每個 tab 前面有專案色點與專案名；
+    滾輪與 tabs-custom.next / tabs-custom.prev 指令在這一整列上輪替（keys.json 可綁）。"""
+    if "function flat()" in t:
+        return t
+
+    def rep(text, old, new, what):
+        if text.count(old) != 1:
+            raise ValueError(f"tabs：找不到 {what}")
+        return text.replace(old, new)
+
+    t = rep(t, 'import { spaces, panes, run, openOverlay, theme, window, shared, layout, settings } from "herdr";',
+            'import { spaces, panes, run, openOverlay, theme, window, shared, setShared, layout, settings, nextCommand } from "herdr";', "import")
+    helpers = '''// 專案色點：與 picker／空間列表同一套規則（shared "space.colors"），各處顏色一致。
+const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
+const PROJECT_COLORS = ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"];
+function spaceColors() {
+  const ids = new Set(spaces().map((p) => p.id));
+  const kept = Object.fromEntries(Object.entries(shared("space.colors") ?? {}).filter(([id]) => ids.has(id)));
+  let changed = Object.keys(kept).length !== Object.keys(shared("space.colors") ?? {}).length;
+  for (const p of spaces()) {
+    if (kept[p.id] || p.name === "~") continue;
+    const uses = (c) => Object.values(kept).filter((v) => v === c).length;
+    kept[p.id] = PROJECT_COLORS.reduce((best, c) => (uses(c) < uses(best) ? c : best));
+    changed = true;
+  }
+  if (changed) setShared("space.colors", kept);
+  return kept;
+}
+function spaceColor(t, p) {
+  if (p.name === "~") return t.dim;
+  const c = spaceColors()[p.id] ?? PROJECT_COLORS[0];
+  return c.startsWith("#") ? c : (MARK[c] ?? t[c]);
+}
+
+// 錨點：空間第一次被看到時的第一個 tab（Herdr 加空間時開的那個 shell）。記在 localStorage（空間 id → tab id），
+// 之後不管 tab 怎麼被拖動，錨點都是它；它被關掉就沒有錨點（不會把你正在用的 tab 升格成錨點）。
+let ANCHORS = null;
+function anchorId(sp) {
+  if (!ANCHORS) {
+    try { ANCHORS = JSON.parse(localStorage.getItem("anchors") ?? "{}"); } catch { ANCHORS = {}; }
+    if (!ANCHORS || typeof ANCHORS !== "object" || Array.isArray(ANCHORS)) ANCHORS = {};
+  }
+  if (!(sp.id in ANCHORS) && sp.tabs.length) {
+    ANCHORS[sp.id] = sp.tabs[0].id;
+    try { localStorage.setItem("anchors", JSON.stringify(ANCHORS)); } catch {}
+  }
+  return sp.tabs.some((x) => x.id === ANCHORS[sp.id]) ? ANCHORS[sp.id] : null;
+}
+
+// 所有空間的 tab，依空間順序攤平；active 只有「目前空間的目前 tab」才是 true。
+// 空間至少要有一個 tab 才存在，所以錨點只是撐住空間：它若只是一般 shell（沒取名、沒有 agent）就不列出
+// （選中時例外，讓你永遠看得到自己在哪）。其餘照列。
+function flat() {
+  const ps = panes();
+  return spaces().flatMap((sp) => {
+    const aid = anchorId(sp);
+    return sp.tabs.flatMap((tb) => {
+      const here = sp.active && tb.active;
+      const hide = tb.id === aid && !tb.named && !ps.some((p) => p.tab === tb.id && p.program?.agent);
+      return hide && !here ? [] : [Object.assign({}, tb, { active: here, _space: sp })];
+    });
+  });
+}
+
+export default class Tabs extends View {'''
+    t = rep(t, "export default class Tabs extends View {", helpers, "class 宣告")
+    t = rep(t, "  init() {\n    this.pressed = null;",
+            '''  init(_props, cx) {
+    this.pressed = null;
+    // keys.json 綁 `tabs-custom.next` / `tabs-custom.prev`：在整列（所有空間）上輪替
+    cx.spawn(async (cx) => {
+      for (;;) {
+        const c = String(await nextCommand());
+        if (c === "next") this.step(1);
+        else if (c === "prev") this.step(-1);
+        else if (c === "close") this.closeCurrent();
+      }
+    });''', "init")
+    t = rep(t, "  // One tab per wheel notch.", '''  // 在整列上前進／後退一個（循環）。
+  step(d) {
+    const all = flat();
+    if (!all.length) return;
+    const i = all.findIndex((x) => x.active);
+    run("tab.select", { id: all[(i + d + all.length) % all.length].id });
+  }
+
+  // cmd-w（keys.json 綁 `tabs-custom.close`）：空間的最後一個 tab 先跳確認，寫明會關閉哪個空間；其餘照常直接關。
+  closeCurrent() {
+    const sp = spaces().find((s) => s.active);
+    const tab = sp?.tabs.find((x) => x.active);
+    if (!tab) return;
+    if (sp.tabs.length > 1) { run("tab.close", { id: tab.id }); return; }
+    openOverlay({ mod: "confirm", kind: "dialog", width: 440, props: {
+      title: `關閉空間「${sp.name}」？`,
+      detail: "這是這個空間的最後一個 tab，關掉它會連空間一起關閉，裡面的終端機和程式都會結束。",
+      command: { name: "tab.close", args: { id: tab.id, confirmed: true } },
+    } });
+  }
+
+  // One tab per wheel notch.''', "wheel 註解")
+    t = rep(t, 'if (e.delta_lines.y) run(e.delta_lines.y > 0 ? "tab.prev" : "tab.next");',
+            "if (e.delta_lines.y) this.step(e.delta_lines.y > 0 ? -1 : 1);", "wheel 行滾動")
+    t = rep(t, '    run(e.delta.y > 0 ? "tab.prev" : "tab.next");\n  }',
+            "    this.step(e.delta.y > 0 ? -1 : 1);\n  }", "wheel 觸控板")
+    t = rep(t, "    const shown = space?.tabs ?? [];", "    const shown = flat();", "shown")
+    t = rep(t, 'if (from !== null && from !== i) run("tab.move", { id: shown[from].id, index: space.tabs.findIndex(x => x.id === c.id) + 1 });',
+            'if (from !== null && from !== i && shown[from]._space.id === c._space.id) run("tab.move", { id: shown[from].id, index: c._space.tabs.findIndex(x => x.id === c.id) + 1 });',
+            "拖曳排序")
+    t = rep(t, "target: { id: c.id, space: space.id }", "target: { id: c.id, space: c._space.id }", "右鍵選單")
+    # 一般 shell（沒取名、沒有 agent）的標題只是 zsh，跟專案名重複：只留圖示，讓整列放得下更多 tab。
+    t = rep(t, "        .child(div().max_w(170).truncate().child(c.zoomed ? `${name} Z` : name))",
+            "        .when(c.named || Boolean(program?.agent) || c.zoomed, el => el.child(div().max_w(170).truncate().child(c.zoomed ? `${name} Z` : name)))", "標題")
+    # 混合列的 tab 很多：收緊左右留白與專案名寬度，讓更多 tab 放得下。
+    t = rep(t, "return h_flex().id(`tab-${c.id}`).h(29).px(10).gap(7)", "return h_flex().id(`tab-${c.id}`).h(29).px(7).gap(5)", "tab 留白")
+    # 空間的最後一個 tab 不畫 ✕：關掉它會連空間一起關（Herdr 的規則），混合列上容易誤關整個專案。
+    t = rep(t, "        .when(c.active, el => el.child(div().id(`close-${c.id}`)",
+            "        .when(c.active && c._space.tabs.length > 1, el => el.child(div().id(`close-${c.id}`)", "關閉按鈕")
+    t = rep(t, "        .when(Boolean(program?.icon), el =>",
+            '''        .child(h_flex().gap(5).flex_none().items_center()
+          .child(div().size(7).flex_none().rounded(4).bg(spaceColor(t, c._space)))
+          .child(div().max_w(76).truncate().text_size(11).text_color(t.dim).child(c._space.name)))
+        .when(Boolean(program?.icon) && (c.named || Boolean(program?.agent)), el =>''', "專案標示")
+    return t
+
+
+PATCHES["tabs"] = lambda t: p_tabs_mix(p_tabs(t))
 
 
 def main():
